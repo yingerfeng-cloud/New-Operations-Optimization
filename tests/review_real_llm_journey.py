@@ -130,7 +130,7 @@ def main():
         repeated = client.post(f"/api/agent/v3/approvals/{final_approval_id}/resolve", json={"decision": "approve"})
         assert repeated.status_code == 200 and set(STORE.tasks) == job_ids
         record("duplicate_confirmation", {"http_status": 200, "same_solver_task": True})
-        explanation = turn(cid, "explanation", "请解释刚才已完成的经济调度结果：给出实际成本、功率平衡和边界约束的含义，并说明模型版本。只解释已有结果，不要新建任务，不要把成本写成利润。")
+        explanation = turn(cid, "explanation", "请解释刚才已完成的经济调度结果：给出实际成本、各时段合计发电量（MWh）、功率平衡和边界约束的含义，并说明模型版本。只解释已有结果，不要新建任务，不要把成本写成利润。")
         text = explanation["message"]["text"]
         assert set(STORE.tasks) == job_ids
         assert "160300" in text.replace(",", "").replace("，", "") or "16.03" in text

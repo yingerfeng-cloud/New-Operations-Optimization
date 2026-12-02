@@ -135,7 +135,10 @@ def make_doc(e, report_id, digest, events, status):
     objective = next((m for m in e["metrics"] if m["key"] == "objective_value"), {})
     term = solver.get("termination_condition") or "未记录"
     def display(value):
-        return f"{value:,.6f}".rstrip('0').rstrip('.') if isinstance(value, float) else value
+        if isinstance(value, float):
+            rounded = f"{value:,.6f}".rstrip('0').rstrip('.')
+            return '0' if rounded == '-0' else rounded
+        return value
 
     conclusion = {"optimal": "最优", "locallyOptimal": "局部最优", "feasible": "可行"}.get(term, term)
     doc.add_paragraph(f"目标值 {display(solver.get('objective_value'))} {objective.get('unit', '')}。求解器 {solver.get('solver')}，终止状态 {conclusion}（{term}）。")
@@ -166,6 +169,10 @@ def make_doc(e, report_id, digest, events, status):
     doc.add_paragraph(f"已检查约束 {checks.get('checked_count', '未记录')} 项，超过容差 {checks.get('violated_count', '未记录')} 项。")
     doc.add_heading("复核记录", 1)
     table(("操作", "人员", "时间 UTC", "意见"), [(x["action"], x["actor"], x["timestamp"], x["comment"]) for x in events])
+    plan = (e.get("business_output") or {}).get("charge_discharge_plan") or []
+    single_station = len((e.get("inputs") or {}).get("storage") or []) == 1
+    if plan and single_station:
+        doc.add_page_break()
     doc.add_heading("输入与时间轴", 1)
     timing = f"{axis.get('horizon') or '未记录'} 点，每点 {axis.get('interval_minutes') or '未记录'} 分钟"
     doc.add_paragraph(f"{timing}。时间区间采用左闭右开。")
@@ -174,7 +181,29 @@ def make_doc(e, report_id, digest, events, status):
     else:
         doc.add_paragraph("输入未绑定业务日期，按相对时段展示。")
     labels = axis.get("interval_starts") or e.get("time_labels") or []
-    if labels:
+    if plan and single_station:
+        doc.add_heading("储能逐时段核对", 1)
+        inputs, variables = e["inputs"], e.get("variables") or {}
+        if inputs.get("delta_t") and all(variables.get(k) for k in ("storage_charge", "storage_discharge", "storage_soc")):
+            step = inputs["delta_t"]
+            charged = step * sum(variables["storage_charge"].values())
+            discharged = step * sum(variables["storage_discharge"].values())
+            station = inputs["storage"][0]
+            ending = variables["storage_soc"].get(f"storage_soc[{station},{len(plan)-1}]")
+            if ending is not None:
+                doc.add_paragraph(f"站点 {station}：总充电 {display(charged)} MWh，总放电 {display(discharged)} MWh，期末荷电量 {display(ending)} MWh。")
+        def interval_label(i, fallback):
+            if axis.get("mode") != "dated" or i >= len(labels):
+                return fallback
+            start = str(labels[i])
+            if start[:10] == axis.get("delivery_date") and start[-6:] == str(axis.get("start"))[-6:]:
+                return start[11:16]
+            return start
+        table(("时段起点", "电价 元/MWh", "充电 MW", "放电 MW", "荷电量 MWh"), [
+            (interval_label(i, row["time"]),
+             row.get("price"), row.get("charge"), row.get("discharge"), row.get("soc")) for i, row in enumerate(plan[:24])])
+        doc.add_paragraph(f"表中列出前 {min(len(plan), 24)} 个时段。电价来自任务输入，功率与荷电量来自本次求解变量。归档 JSON 含全部 {len(plan)} 个时段的原始精度。")
+    elif labels:
         if axis.get("mode") == "dated":
             # The date, zone and exclusive end above define every displayed local clock.
             labels = [datetime.fromisoformat(label).strftime("%H:%M") for label in labels]

@@ -66,7 +66,7 @@ test('cloud review: curve conflict preserves the stale edit and requires an expl
 
 test('cloud review: Skill example fill includes all required business series', async ({ page }) => {
   await page.goto('/skills');
-  const row = page.getByRole('row').filter({ hasText: 'run_unit_commitment_day_ahead' });
+  const row = page.getByRole('row').filter({ has: page.getByText('run_unit_commitment_day_ahead', { exact: true }) });
   await row.getByRole('button', { name: /测试/ }).click();
   const dialog = page.getByRole('dialog', { name: /在线测试：run_unit_commitment_day_ahead/ });
   await dialog.getByRole('button', { name: '填充示例参数', exact: true }).click();

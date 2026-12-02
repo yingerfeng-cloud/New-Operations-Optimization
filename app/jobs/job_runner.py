@@ -177,7 +177,11 @@ class JobRunner:
                 format_started = time.monotonic()
                 self._log(task, "INFO", "开始格式化业务结果")
                 diagnosis = [] if solver_result.status in successful_solver_statuses else diagnose_infeasible(str(model_code), runtime)
-                formatted = SolveResultFormatter().format(str(context.get("model_code") or model_code), solver_result, context)
+                format_code = context.get("model_code") or model_code
+                if build_mode == "component_based" and semantic_spec.get("template_code") in {"cascade_hydro_dispatch", "cascade_hydro_dispatch_v1"}:
+                    if {"volume", "station_power"}.issubset(solver_result.variable_values):
+                        format_code = semantic_spec["template_code"]
+                formatted = SolveResultFormatter().format(str(format_code), solver_result, context)
                 task.trace["format_seconds"] = round(time.monotonic() - format_started, 4)
                 result = {
                     "job_id": task.id,

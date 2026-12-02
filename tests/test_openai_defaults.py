@@ -22,6 +22,16 @@ def test_official_defaults_and_legacy_ark_credentials_are_isolated(monkeypatch):
     assert STORE.llm_config["model"] == "previous"
 
 
+def test_openai_only_binds_explicit_draft_actions():
+    from app.agent.v3.model_gateway import ConfiguredModelGateway
+    bind = ConfiguredModelGateway.explicit_draft_request
+    assert bind("请帮我创建经济调度优化任务，先不要执行求解。", False)
+    assert bind('更正参数如下：{"horizon": 24}', True)
+    assert not bind('更正参数如下：{"horizon": 24}', False)
+    assert not bind("什么是经济调度优化任务？", True)
+    assert not bind("请不要创建经济调度优化任务", True)
+
+
 def test_provider_change_requires_own_key_and_clears_previous_secret(client, monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "synthetic-official")
     monkeypatch.delenv("LLM_API_KEY", raising=False)

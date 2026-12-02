@@ -81,8 +81,14 @@ class ModelTemplateLibrary:
             created_at=timestamp,
             updated_at=timestamp,
         )
-        model_service.assign_copy_code(package, template_code)
-        return model_service.create_model(package)
+        package.semantic_spec["template_code"] = template_code
+        with STORE.lock:
+            owners = model_service.find_models_by_code(template_code)
+            # Trial templates first acquire their callable code when a user
+            # publishes them. Published assets and later drafts get separate codes.
+            if any(item.published_at or not model_service._is_managed_default(item) for item in owners):
+                model_service.assign_copy_code(package, template_code)
+            return model_service.create_model(package)
 
     def publish(self, template_code: str) -> dict[str, Any]:
         model = self.clone_template(template_code)

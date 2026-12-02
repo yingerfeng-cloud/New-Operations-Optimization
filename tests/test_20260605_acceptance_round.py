@@ -118,7 +118,7 @@ def test_template_based_models_have_executable_generic_spec(client) -> None:
         body = cloned.json()
         assert body["semantic_spec"]["template_code"] == code
         assert body["semantic_spec"]["model_code"] == body["template_id"]
-        assert body["template_id"].startswith(code + "_custom_")
+        assert body["template_id"] == code or body["template_id"].startswith(code + "_custom_")
         assert body["dry_run_result"].get("structure_check", {}).get("status") in {None, "passed"}
 
 

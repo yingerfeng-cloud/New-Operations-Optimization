@@ -11,7 +11,7 @@ from typing import Any
 from fastapi import HTTPException
 
 from app.agent.conversation_store import conversation_store
-from app.agent.v3.model_gateway import ModelGateway, configured_model_gateway
+from app.agent.v3.model_gateway import ConfiguredModelGateway, ModelGateway, configured_model_gateway
 from app.agent.v3.models import ModelTurn, TaskStatus, ToolContext
 from app.agent.v3.skills.optimization import optimization_task_engine, register_optimization_tool
 from app.agent.v3.store import agent_v3_store
@@ -25,7 +25,10 @@ Answer ordinary conversation directly and naturally. Use a tool only when it mat
 Operations-research optimization is one optional Skill, not your identity and not the default conversation mode.
 When the user explicitly asks you to create, run, continue, or modify an optimization, scheduling, dispatch,
 allocation, or planning task, call optimization_create_or_continue immediately, even if inputs are incomplete.
-The Skill owns task state and missing-parameter discovery; do not replace that call by listing parameters yourself.
+Calling this tool opens or updates a draft. The platform asks for separate approval before running the solver.
+For example, “请帮我创建经济调度优化任务，先不要执行求解” requires a tool call on this turn. Waiting for
+confirmation applies to the solve, so create the draft and let the tool identify the missing inputs.
+The same applies when the user supplies corrected parameters for their pending draft.
 Conceptual questions about optimization that do not request a task should still be answered directly.
 Never claim that a tool ran unless you received its output. Keep consequential recommendations subject to human review.
 Completed-task evidence is read-only. Explain its recorded solver facts without starting another solve.
@@ -234,13 +237,22 @@ class AgentV3Runtime:
         total_tool_argument_chars = 0
         terminal_tool_content: str | None = None
         completed_task_tools: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {}
+        tools = self.registry.model_specs()
+        draft_tool = "optimization_create_or_continue"
+        has_draft = any(item.get("tool_name") == draft_tool for item in task_context)
+        use_draft_tool = (isinstance(self.gateway, ConfiguredModelGateway)
+                          and any(item["function"]["name"] == draft_tool for item in tools)
+                          and self.gateway.explicit_draft_request(message, has_draft))
         for _ in range(6):
             model_messages = [
                 {"role": "system", "content": SYSTEM_INSTRUCTIONS},
                 *([task_context_message] if task_context_message else []),
                 *self._bounded_model_context(internal_messages),
             ]
-            model_turn = self.gateway.complete(model_messages, self.registry.model_specs())
+            if use_draft_tool and not total_tool_calls:
+                model_turn = self.gateway.complete(model_messages, tools, required_tool_name=draft_tool)
+            else:
+                model_turn = self.gateway.complete(model_messages, tools)
             agent_v3_store.update_turn(
                 turn_id,
                 phase="TOOL_RUNNING" if model_turn.tool_calls else "RESPONSE_PENDING",

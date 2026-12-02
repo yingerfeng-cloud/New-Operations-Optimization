@@ -455,6 +455,8 @@ class ModelService:
         draft_basic = (copied.model_draft or {}).get("basic_info")
         if isinstance(draft_basic, dict):
             draft_basic["model_code"] = new_code
+            if source_template:
+                draft_basic["template_code"] = source_template
         draft_advanced_component = ((copied.model_draft or {}).get("advanced") or {}).get("component_spec")
         if isinstance(draft_advanced_component, dict):
             self._replace_model_code(draft_advanced_component, new_code)
@@ -879,7 +881,9 @@ class ModelService:
         origin = self._template_code(package)
         if (origin and package.template_id == origin and package.name.endswith("-clone")
                 and package.version.endswith("-copy") and not package.supersedes_model_id
-                and not self._is_managed_default(package)):
+                and not self._is_managed_default(package)
+                and any(item.id != model.id and item.is_active_version and not self._is_managed_default(item)
+                        for item in self.find_models_by_code(origin))):
             # Older template clones shared the built-in code. Retesting binds the
             # new independent code before the tested content hash is recorded.
             self.assign_copy_code(package, origin)
