@@ -1,0 +1,56 @@
+{
+  "model": "MODEL-3E93A406",
+  "published_hash": "896cfa78d075d27c2b2c4d0bfec0521ea57eb57f9ee68701414c24efead5a30d",
+  "constraint": "power + reserve <= 4",
+  "objective": "(power + reserve - 4)**2 + (reserve - 1)**2",
+  "trial": {
+    "id": "OPT-A299150BBD",
+    "type": "QP",
+    "solver": "HiGHS",
+    "version": "1.15.1",
+    "interface": "pyomo.highs",
+    "status": "optimal",
+    "termination": "optimal",
+    "objective": 3.2499992543946436e-14,
+    "variables": {
+      "power": {
+        "power": 3
+      },
+      "reserve": {
+        "reserve": 1
+      }
+    },
+    "residual": 0,
+    "seconds": 0.005070084007456899,
+    "best_bound": null,
+    "gap": null,
+    "reformulated": false,
+    "commit": "a4c0fb6f60cdf18a54688f6ffeeeed6e728491b8",
+    "dirty": false
+  },
+  "formal": {
+    "id": "OPT-F50CCEEA4A",
+    "type": "QP",
+    "solver": "HiGHS",
+    "version": "1.15.1",
+    "interface": "pyomo.highs",
+    "status": "optimal",
+    "termination": "optimal",
+    "objective": 3.2499992543946436e-14,
+    "variables": {
+      "power": {
+        "power": 3
+      },
+      "reserve": {
+        "reserve": 1
+      }
+    },
+    "residual": 0,
+    "seconds": 0.003263666993007064,
+    "best_bound": null,
+    "gap": null,
+    "reformulated": false,
+    "commit": "a4c0fb6f60cdf18a54688f6ffeeeed6e728491b8",
+    "dirty": false
+  }
+}

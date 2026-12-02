@@ -1,0 +1,58 @@
+{
+  "model": "MODEL-652E74B9",
+  "published_hash": "6855b4162c483c41ffb236dced2b85dae8cf2623b17ce594d410eac52c469cfe",
+  "constraint": "power <= 1 + online",
+  "objective": "(power - 1.3)**2 + 0.05 * online",
+  "trial": {
+    "id": "OPT-420891746C",
+    "type": "MIQP",
+    "solver": "SCIP",
+    "version": "10.0.2",
+    "interface": "PySCIPOpt",
+    "status": "feasible",
+    "termination": "gaplimit",
+    "objective": 0.05,
+    "variables": {
+      "power": {
+        "power": 1.3
+      },
+      "online": {
+        "online": 1
+      }
+    },
+    "residual": 0,
+    "seconds": 0.014599124900996685,
+    "best_bound": 0.04999998211860657,
+    "gap": 3.4056977025209924e-7,
+    "displayed_gap": "3.406e-05%",
+    "reformulated": true,
+    "commit": "5f49ed20071adfefaa532b38fd24fedaf14273fb",
+    "dirty": false
+  },
+  "formal": {
+    "id": "OPT-63947BB30D",
+    "type": "MIQP",
+    "solver": "SCIP",
+    "version": "10.0.2",
+    "interface": "PySCIPOpt",
+    "status": "feasible",
+    "termination": "gaplimit",
+    "objective": 0.05,
+    "variables": {
+      "power": {
+        "power": 1.3
+      },
+      "online": {
+        "online": 1
+      }
+    },
+    "residual": 0,
+    "seconds": 0.09494158299639821,
+    "best_bound": 0.04999998211860657,
+    "gap": 3.4056977025209924e-7,
+    "displayed_gap": "3.406e-05%",
+    "reformulated": true,
+    "commit": "5f49ed20071adfefaa532b38fd24fedaf14273fb",
+    "dirty": false
+  }
+}

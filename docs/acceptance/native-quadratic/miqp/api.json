@@ -1,0 +1,169 @@
+[
+  {
+    "case": "general integer",
+    "model": "MODEL-8C9DB7CB",
+    "task": "OPT-630EA520DC",
+    "task_status": "SUCCESS",
+    "type": "MIQP",
+    "solver": "SCIP",
+    "interface": "PySCIPOpt",
+    "termination": "optimal",
+    "solver_status": "optimal",
+    "error": null,
+    "message": null,
+    "objective": 0.09000000000000002,
+    "values": {
+      "power": {
+        "power": 1.0
+      }
+    },
+    "residual": 0.0,
+    "integrality": 0.0,
+    "gap": 0.0,
+    "bound": 0.09000000000000008,
+    "commit": "5f49ed20071adfefaa532b38fd24fedaf14273fb"
+  },
+  {
+    "case": "integer curvature reversal",
+    "model": "MODEL-8C9DB7CB",
+    "task": "OPT-2349C4CA25",
+    "task_status": "FAILED",
+    "type": "MIQP",
+    "solver": "SCIP",
+    "interface": null,
+    "termination": null,
+    "solver_status": null,
+    "error": "QUADRATIC_MODEL_INVALID",
+    "message": "无法确认目标方向要求的半正定曲率，方向归一化后最小特征值 -2",
+    "objective": null,
+    "values": null,
+    "residual": null,
+    "integrality": null,
+    "gap": null,
+    "bound": null,
+    "commit": "5f49ed20071adfefaa532b38fd24fedaf14273fb"
+  },
+  {
+    "case": "integer infeasible",
+    "model": "MODEL-8C9DB7CB",
+    "task": "OPT-A8605FF98A",
+    "task_status": "INFEASIBLE",
+    "type": "MIQP",
+    "solver": "SCIP",
+    "interface": "PySCIPOpt",
+    "termination": "infeasible",
+    "solver_status": "infeasible",
+    "error": null,
+    "message": null,
+    "objective": null,
+    "values": null,
+    "residual": null,
+    "integrality": null,
+    "gap": null,
+    "bound": null,
+    "commit": "5f49ed20071adfefaa532b38fd24fedaf14273fb"
+  },
+  {
+    "case": "incompatible HiGHS",
+    "model": "MODEL-8C9DB7CB",
+    "task": "OPT-18291153EF",
+    "task_status": "FAILED",
+    "type": "MIQP",
+    "solver": "HiGHS",
+    "interface": null,
+    "termination": null,
+    "solver_status": null,
+    "error": "SOLVER_UNSUPPORTED_PROBLEM_TYPE",
+    "message": "HiGHS does not support MIQP; supported types: ['LP', 'MILP', 'QP']",
+    "objective": null,
+    "values": null,
+    "residual": null,
+    "integrality": null,
+    "gap": null,
+    "bound": null,
+    "commit": "5f49ed20071adfefaa532b38fd24fedaf14273fb"
+  },
+  {
+    "case": "concave mixed maximization",
+    "model": "MODEL-C6D4A20E",
+    "task": "OPT-FA00593F76",
+    "task_status": "SUCCESS",
+    "type": "MIQP",
+    "solver": "SCIP",
+    "interface": "PySCIPOpt",
+    "termination": "optimal",
+    "solver_status": "optimal",
+    "error": null,
+    "message": null,
+    "objective": 6.95,
+    "values": {
+      "power": {
+        "power": 1.3
+      },
+      "online": {
+        "online": 1.0
+      }
+    },
+    "residual": 0.0,
+    "integrality": 0.0,
+    "gap": 0.0,
+    "bound": 6.95000000089,
+    "commit": "5f49ed20071adfefaa532b38fd24fedaf14273fb"
+  },
+  {
+    "case": "mixed minimum",
+    "model": "MODEL-FB6C3506",
+    "task": "OPT-68AB25927D",
+    "task_status": "SUCCESS",
+    "type": "MIQP",
+    "solver": "SCIP",
+    "interface": "PySCIPOpt",
+    "termination": "optimal",
+    "solver_status": "optimal",
+    "error": null,
+    "message": null,
+    "objective": 0.05,
+    "values": {
+      "power": {
+        "power": 1.3
+      },
+      "online": {
+        "online": 1.0
+      }
+    },
+    "residual": 0.0,
+    "integrality": 0.0,
+    "gap": 0.0,
+    "bound": 0.04999999914708899,
+    "commit": "5f49ed20071adfefaa532b38fd24fedaf14273fb"
+  },
+  {
+    "case": "quadratic constraint",
+    "task": null,
+    "task_status": "REJECTED_AT_COMPILE",
+    "objective": null,
+    "error": [
+      {
+        "code": "FORMULA_CLASS_NOT_DIRECTLY_COMPILABLE",
+        "severity": "error",
+        "stage": "classification",
+        "message": "quadratic 表达式不能直接进入通用线性 Builder。",
+        "start": 0,
+        "end": 13,
+        "expected": "linear",
+        "actual": "quadratic",
+        "fixHint": "建议使用 explicit_pwl_reformulation，不要自动改写原公式语义。"
+      }
+    ]
+  },
+  {
+    "case": "integer model labeled QP",
+    "model": "MODEL-C8513C17",
+    "task": "OPT-F38325D6A6",
+    "task_status": "FAILED",
+    "type": "MIQP",
+    "objective": null,
+    "error": "PROBLEM_TYPE_MISMATCH",
+    "message": "声明为 QP，参数绑定后的结构为 MIQP，请重新校验模型。"
+  }
+]

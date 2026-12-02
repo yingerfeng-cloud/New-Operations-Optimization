@@ -34,7 +34,7 @@
 `best_bound` 和 `mip_gap`。SCIP 返回 optimal 表示在数值容差内最优，gaplimit 或限时有解表示有可行解、未证明最优。
 有界和间隙时报告 SCIP 对等价模型返回的原生数值；不可得时为 null。
 限时无解记为 TIMEOUT。默认相对 gap 目标是 0.001，API 可用 mip_gap=0 请求继续证明最优。
-可选依赖版本固定为 PySCIPOpt 6.3.0。Linux 和 macOS 证据以及 Windows 验证状态见交付记录。
+可选依赖版本固定为 PySCIPOpt 6.3.0。[两期页面、API、平台及机组组合实测记录](acceptance/native-quadratic/README.md)
 
 ## 重跑
 

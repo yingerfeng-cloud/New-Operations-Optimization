@@ -1,0 +1,32 @@
+[
+  {
+    "case": "missing SCIP",
+    "task": "OPT-32FDFB28AE",
+    "task_status": "FAILED",
+    "objective": null,
+    "error": "SOLVER_UNAVAILABLE",
+    "route": {
+      "ok": false,
+      "status": "solver_unavailable",
+      "problem_type": "MIQP",
+      "recommended_solver": null,
+      "selected_solver": "SCIP",
+      "supported_problem_types": [
+        "MIQP"
+      ],
+      "available": false,
+      "error_code": "SOLVER_UNAVAILABLE",
+      "message": "SCIP 不可用，请安装 requirements-scip.txt 中与当前平台兼容的 PySCIPOpt wheel。"
+    },
+    "capability": {
+      "available": false,
+      "version": null,
+      "pyscipopt_version": null,
+      "supported_problem_types": [
+        "MIQP"
+      ],
+      "message": "SCIP 不可用，请安装 requirements-scip.txt 中与当前平台兼容的 PySCIPOpt wheel。"
+    },
+    "commit": "unknown"
+  }
+]
