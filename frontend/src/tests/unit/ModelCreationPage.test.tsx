@@ -195,7 +195,7 @@ test('test run saves draft before invoking backend test', async () => {
     const nextDraft = {
       ...state.draft,
       basic_info: { ...state.draft.basic_info, name: '测试模型', scenario: '测试场景', builder_mode: 'component_based' as const },
-      components: [{ component_id: 'power_balance', enabled: true }],
+      components: [{ component_id: 'power_balance', enabled: true, variables: [{ code: 'p', name: '出力', domain: 'NonNegativeReals' }] }],
     };
     useModelCreationStore.setState({
       step: 4,
@@ -221,7 +221,7 @@ test('save test and publish use one asset without creating a second model', asyn
     const nextDraft = {
       ...state.draft,
       basic_info: { ...state.draft.basic_info, name: '一致性模型', scenario: '测试场景', builder_mode: 'component_based' as const },
-      components: [{ component_id: 'power_balance', enabled: true }],
+      components: [{ component_id: 'power_balance', enabled: true, variables: [{ code: 'p', name: '出力', domain: 'NonNegativeReals' }] }],
     };
     useModelCreationStore.setState({ step: 4, draft: nextDraft, modelDraft: nextDraft });
   });
@@ -249,7 +249,7 @@ test('editing while a test is running keeps the returned snapshot outdated', asy
       ...state.draft,
       basic_info: { ...state.draft.basic_info, name: '测试快照 A', scenario: '测试场景', builder_mode: 'component_based' as const },
       semantic: { ...state.draft.semantic, parameters: [{ code: 'limit', name: '限制', dimension: [], required: true, default_value: 24 }] },
-      components: [{ component_id: 'power_balance', enabled: true }],
+      components: [{ component_id: 'power_balance', enabled: true, variables: [{ code: 'p', name: '出力', domain: 'NonNegativeReals' }] }],
       runtime_parameters: { limit: 24 },
     };
     useModelCreationStore.setState({ step: 4, draft: nextDraft, modelDraft: nextDraft });
@@ -285,7 +285,7 @@ test('repeated clicks share an active test and a changed draft requires a subseq
       ...state.draft,
       basic_info: { ...state.draft.basic_info, name: '乱序测试', scenario: '测试场景', builder_mode: 'component_based' as const },
       semantic: { ...state.draft.semantic, parameters: [{ code: 'limit', name: '限制', dimension: [], required: true, default_value: 24 }] },
-      components: [{ component_id: 'power_balance', enabled: true }],
+      components: [{ component_id: 'power_balance', enabled: true, variables: [{ code: 'p', name: '出力', domain: 'NonNegativeReals' }] }],
       runtime_parameters: { limit: 24 },
     };
     useModelCreationStore.setState({ step: 4, draft: nextDraft, modelDraft: nextDraft });
@@ -325,7 +325,7 @@ test('editing after a successful test invalidates publish without creating anoth
     const nextDraft = {
       ...state.draft,
       basic_info: { ...state.draft.basic_info, name: '待失效模型', scenario: '测试场景', builder_mode: 'component_based' as const },
-      components: [{ component_id: 'power_balance', enabled: true }],
+      components: [{ component_id: 'power_balance', enabled: true, variables: [{ code: 'p', name: '出力', domain: 'NonNegativeReals' }] }],
     };
     useModelCreationStore.setState({ step: 4, draft: nextDraft, modelDraft: nextDraft });
   });
@@ -352,7 +352,7 @@ test('retesting a changed draft updates and publishes the same asset', async () 
       ...state.draft,
       basic_info: { ...state.draft.basic_info, name: '重新测试模型', scenario: '测试场景', builder_mode: 'component_based' as const },
       semantic: { ...state.draft.semantic, parameters: [{ code: 'limit', name: '限制', dimension: [], required: true, default_value: 24 }] },
-      components: [{ component_id: 'power_balance', enabled: true }],
+      components: [{ component_id: 'power_balance', enabled: true, variables: [{ code: 'p', name: '出力', domain: 'NonNegativeReals' }] }],
       runtime_parameters: { limit: 24 },
     };
     useModelCreationStore.setState({ step: 4, draft: nextDraft, modelDraft: nextDraft });
@@ -594,7 +594,7 @@ test('asset load failure blocks the workspace and never displays the previous dr
 function prepareRecoveredTest(contentHash = 'bound-v1') {
   const draft = createBlankDraft();
   draft.basic_info = { ...draft.basic_info, name: '合成续接模型', scenario: '测试场景', builder_mode: 'component_based' };
-  draft.components = [{ component_id: 'power_balance', enabled: true }];
+  draft.components = [{ component_id: 'power_balance', enabled: true, variables: [{ code: 'p', name: '出力', domain: 'NonNegativeReals' }] }];
   const normalized = normalizeModelDraft(draft);
   const snapshot = JSON.stringify(normalized);
   const model = { ...buildModelDraftPayload(draft), id: 'MODEL-1', status: 'trial', version: 'v1', content_hash: contentHash,

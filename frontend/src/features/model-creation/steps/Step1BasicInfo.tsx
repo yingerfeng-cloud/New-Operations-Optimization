@@ -4,8 +4,9 @@ import type { ModelTemplate } from '../../../types/template';
 import type { ModelAsset } from '../../../types/model';
 import type { ModelDraft, ModelWorkspaceContext } from '../stores/modelCreationStore';
 import type { ScenarioCatalogItem } from '../../../types/scenario';
-import { inferModelProblemType } from '../utils/inferModelProblemType';
 import { transitionBuilderMode } from '../utils/builderModeTransition';
+import { validateModelDraft } from '../utils/validateModelDraft';
+import { modelBuildModeLabel, modelProblemTypeLabel } from '../utils/modelCheckPresentation';
 
 export function Step1BasicInfo({
   draft,
@@ -50,8 +51,8 @@ export function Step1BasicInfo({
     };
     if (b.builder_mode === 'component_based' && nextMode === 'generic_linear' && draft.components.length) {
       modal.confirm({
-        title: '切换为通用线性 Builder？',
-        content: `当前已选择 ${draft.components.length} 个组件。切换后这些组件将不再参与当前模型，配置会暂存，切回组件化 Builder 时可恢复。`,
+        title: '切换为通用线性建模？',
+        content: `当前已选择 ${draft.components.length} 个组件。切换后这些组件将不再参与当前模型，配置会暂存，切回组件化建模时可恢复。`,
         okText: '确认切换',
         cancelText: '取消',
         onOk: apply,
@@ -60,10 +61,8 @@ export function Step1BasicInfo({
     }
     apply();
   };
-  const objectiveCount = draft.formulas.filter(formula => formula.kind === 'objective').length;
-  const hasConstraintDefinition = draft.formulas.some(formula => formula.kind === 'constraint') || draft.components.length > 0;
-  const problemTypeReady = objectiveCount > 0 && draft.semantic.variables.length > 0 && hasConstraintDefinition;
-  const inferredProblemType = problemTypeReady ? inferModelProblemType(draft) : undefined;
+  const objectiveCount = draft.formulas.filter(formula => formula.kind === 'objective' && (formula.solve_participation || 'solve_active') === 'solve_active').length;
+  const inferredProblemType = validateModelDraft(draft).problemType;
   const isAssetMode = workspace.mode === 'edit' || workspace.mode === 'clone' || workspace.mode === 'version';
   const isTemplateMode = workspace.mode === 'template';
   const hasLoadedTemplate = isTemplateMode && Boolean(workspace.templateCode);
@@ -90,8 +89,8 @@ export function Step1BasicInfo({
                 }}
                 disabled={isAssetMode}
                 options={[
-                  { value: 'template', label: '从模板创建' },
                   { value: 'blank', label: '空白创建' },
+                  { value: 'template', label: '从模板创建' },
                 ]}
               />
               {isTemplateMode && (
@@ -126,7 +125,7 @@ export function Step1BasicInfo({
                   data-testid="builder-mode-select"
                   aria-label="建模模式"
                   value={b.builder_mode}
-                  options={[{ label: '通用线性 Builder', value: 'generic_linear' }, { label: '组件化 Builder', value: 'component_based' }, { label: '模板 Builder', value: 'template_based' }]}
+                  options={(['generic_linear', 'component_based', 'template_based'] as const).map(value => ({ value, label: modelBuildModeLabel(value) }))}
                   onChange={value => changeBuilderMode(value)}
                 />
               </Form.Item>
@@ -165,13 +164,17 @@ export function Step1BasicInfo({
 
       <Card title="模型摘要" className="section-gap model-compact-card">
         {isAssetMode && sourceAsset ? (
-          <Descriptions size="small" column={2}>
-            <Descriptions.Item label="问题类型">{sourceAsset.model_problem_type || sourceAsset.problem_type}</Descriptions.Item>
-            <Descriptions.Item label="Builder">{sourceAsset.build_mode}</Descriptions.Item>
-            <Descriptions.Item label="集合">{draft.semantic.sets.length}</Descriptions.Item>
-            <Descriptions.Item label="组件">{draft.components.length}</Descriptions.Item>
-            <Descriptions.Item label="公式" span={2}>{draft.formulas.length}</Descriptions.Item>
-          </Descriptions>
+          <div className="model-summary-details">
+            <dl className="model-summary-facts">
+              <div><dt>问题类型</dt><dd>{modelProblemTypeLabel(inferredProblemType)}</dd></div>
+              <div><dt>建模模式</dt><dd>{modelBuildModeLabel(b.builder_mode)}</dd></div>
+            </dl>
+            <dl className="model-summary-counts">
+              <div><dt>集合</dt><dd>{draft.semantic.sets.length}</dd></div>
+              <div><dt>组件</dt><dd>{draft.components.length}</dd></div>
+              <div><dt>公式</dt><dd>{draft.formulas.length}</dd></div>
+            </dl>
+          </div>
         ) : (
           <div className={`model-inline-notice ${hasLoadedTemplate ? 'model-inline-notice-success' : ''}`} role="status">
             {hasLoadedTemplate ? <CheckCircleFilled /> : <InfoCircleFilled />}
@@ -184,8 +187,8 @@ export function Step1BasicInfo({
       <Card title="当前选择摘要" className="section-gap">
         <Space wrap>
           <Tag color="blue">{b.scenario || '业务场景未选择'}</Tag>
-          <Tag color={workspace.mode === 'new' ? 'gold' : 'green'}>{workspace.mode === 'new' ? '空白创建' : isTemplateMode ? '从模板创建' : workspace.mode}</Tag>
-          <Tag>{b.builder_mode === 'component_based' ? '组件化 Builder' : '通用线性 Builder'}</Tag>
+          <Tag color={workspace.mode === 'new' ? 'gold' : 'green'}>{{ new: '空白创建', template: '从模板创建', edit: '编辑模型', clone: '克隆模型', version: '新建版本' }[workspace.mode]}</Tag>
+          <Tag>{modelBuildModeLabel(b.builder_mode)}</Tag>
           <Typography.Text type="secondary">编码由系统自动生成，必要时可在高级编辑中调整。</Typography.Text>
         </Space>
       </Card>
@@ -194,8 +197,8 @@ export function Step1BasicInfo({
         <div className="model-strategy-compact-grid">
           <div className="model-strategy-status">
             <InfoCircleFilled />
-            <div><strong>{inferredProblemType ? '模型范式' : '范式状态'}</strong><span>{inferredProblemType ? `${inferredProblemType} · 根据当前模型定义推断` : '待数学展开确认'}</span></div>
-            <Tag color="blue">默认 · {b.solver || 'HiGHS'}</Tag>
+            <div><strong>问题类型</strong><span>{inferredProblemType ? `${modelProblemTypeLabel(inferredProblemType)} · 根据当前模型定义推断` : '待数学展开确认'}</span></div>
+            <Tag color={inferredProblemType ? 'blue' : 'default'}>{inferredProblemType ? `配置 · ${b.solver || '待配置'}` : '求解器待问题类型确认'}</Tag>
           </div>
         {objectiveCount > 0 ? (
           <div className="model-objective-status model-objective-status-ready">

@@ -1,4 +1,7 @@
 .git
+.agents
+.claude
+.codex
 .venv
 .venv-*
 **/.DS_Store
@@ -8,13 +11,18 @@ __pycache__
 frontend/node_modules
 frontend/dist
 frontend/playwright-report
+frontend/playwright-report-*
 frontend/test-results
 frontend/coverage
 frontend/*.tsbuildinfo
+docs/exports
 artifacts
 logs
 reports
-data
+data/*
+!data/examples/
+!data/examples/**
+docs/visual-acceptance
 docker-data
 *.zip
 .env

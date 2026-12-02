@@ -59,7 +59,7 @@ class ModelTemplateLibrary:
             scene=template.get("scenario", template["name"]),
             version=f"{template.get('version', 'v1.0')}-copy",
             status="developing",
-            solver="HiGHS",
+            solver=template.get("solver", "HiGHS"),
             problem_type=template.get("problem_type", template.get("model_problem_type", "MILP")),
             objective=(template.get("objectives") or [{"code": "objective"}])[0]["code"],
             time_granularity=self._template_time_granularity(template),

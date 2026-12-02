@@ -84,7 +84,7 @@ test('cloud review: explicit generic clone executes its new twelve-variable mode
   await page.getByRole('button', { name: /1 基础信息/ }).click();
   await page.locator('[data-field-code="name"] input').fill(`合成 generic 独立答案 ${Date.now()}`);
   await page.getByLabel('建模模式', { exact: true }).click();
-  await page.locator('.ant-select-item-option-content').getByText('通用线性 Builder', { exact: true }).click();
+  await page.locator('.ant-select-item-option-content').getByText('通用线性建模', { exact: true }).click();
   await page.getByRole('button', { name: /2 模型语义/ }).click();
   await page.getByText('固定时段', { exact: true }).click();
   await page.getByRole('button', { name: '编辑 机组集合', exact: true }).click();

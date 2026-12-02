@@ -313,50 +313,50 @@ export function validateDraftTimeDimension(draft: ModelDraft): string[] {
   const horizon = config.default_horizon;
   const timeSet = config.time_set || 'time';
   const timeRow = draft.semantic.sets.find(item => item.code === timeSet);
-  if (!horizon && config.policy !== 'data_derived') errors.push('时间维度默认 horizon 必须大于 0');
+  if (!horizon && config.policy !== 'data_derived') errors.push('时间维度默认时段数必须大于 0');
   if (!timeRow) errors.push(`时间集合 ${timeSet} 不存在`);
-  else if ((timeRow.type || timeRow.dimensionType) !== 'time_period') errors.push(`时间集合 ${timeSet} 类型必须为 time_period`);
-  if (horizon && timeRow?.values?.length !== horizon) errors.push(`时间集合 ${timeSet} 长度必须等于默认 horizon=${horizon}`);
+  else if ((timeRow.type || timeRow.dimensionType) !== 'time_period') errors.push(`时间集合 ${timeSet} 类型必须为调度时段`);
+  if (horizon && timeRow?.values?.length !== horizon) errors.push(`时间集合 ${timeSet} 长度必须等于默认时段数 ${horizon}`);
   if (config.state_time_set) {
     const stateRow = draft.semantic.sets.find(item => item.code === config.state_time_set);
     if (!stateRow) errors.push(`状态时点集合 ${config.state_time_set} 不存在`);
     else {
-      if ((stateRow.type || stateRow.dimensionType) !== 'state_time') errors.push(`状态时点集合 ${config.state_time_set} 类型必须为 state_time`);
-      if (stateRow.base_set !== timeSet) errors.push(`状态时点集合 ${config.state_time_set} 的 base_set 必须为 ${timeSet}`);
+      if ((stateRow.type || stateRow.dimensionType) !== 'state_time') errors.push(`状态时点集合 ${config.state_time_set} 类型必须为状态时点`);
+      if (stateRow.base_set !== timeSet) errors.push(`状态时点集合 ${config.state_time_set} 的基础集合必须为 ${timeSet}`);
       if (horizon && stateRow.values?.length !== horizon + 1) errors.push(`状态时点集合 ${config.state_time_set} 长度必须为 ${horizon + 1}`);
     }
   }
   if (config.policy === 'runtime_variable' && !config.allowed_horizons?.length) {
-    if (config.interval_minutes_by_horizon && Object.keys(config.interval_minutes_by_horizon).length) errors.push('自由 horizon 模式不应配置 interval_minutes_by_horizon');
-    if (config.delta_t_by_horizon && Object.keys(config.delta_t_by_horizon).length) errors.push('自由 horizon 模式不应配置 delta_t_by_horizon');
+    if (config.interval_minutes_by_horizon && Object.keys(config.interval_minutes_by_horizon).length) errors.push('自由时段模式不应配置候选时间粒度映射');
+    if (config.delta_t_by_horizon && Object.keys(config.delta_t_by_horizon).length) errors.push('自由时段模式不应配置候选时段长度映射');
     const minimum = config.min_horizon || 1;
     const maximum = config.max_horizon;
-    if (minimum <= 0) errors.push('min_horizon 必须大于 0');
-    if (maximum !== undefined && maximum < minimum) errors.push('max_horizon 必须不小于 min_horizon');
-    if ((config.horizon_step || 1) <= 0) errors.push('horizon_step 必须大于 0');
-    if (horizon && (horizon < minimum || maximum !== undefined && horizon > maximum)) errors.push('默认 horizon 必须位于 min/max 范围内');
+    if (minimum <= 0) errors.push('最小时段数必须大于 0');
+    if (maximum !== undefined && maximum < minimum) errors.push('最大时段数必须不小于最小时段数');
+    if ((config.horizon_step || 1) <= 0) errors.push('时段数步长必须大于 0');
+    if (horizon && (horizon < minimum || maximum !== undefined && horizon > maximum)) errors.push('默认时段数必须位于最小值和最大值范围内');
   }
   if (config.policy === 'fixed') {
-    if (config.allowed_horizons?.length) errors.push('固定时段模式不应配置 allowed_horizons');
-    if (config.min_horizon || config.max_horizon || config.horizon_step) errors.push('固定时段模式不应配置 min/max/step');
+    if (config.allowed_horizons?.length) errors.push('固定时段模式不应配置候选时段数');
+    if (config.min_horizon || config.max_horizon || config.horizon_step) errors.push('固定时段模式不应配置时段数范围或步长');
     if (Object.keys(config.interval_minutes_by_horizon || {}).length || Object.keys(config.delta_t_by_horizon || {}).length) errors.push('固定时段模式不应配置候选粒度映射');
-    if (config.derive_from) errors.push('固定时段模式不应配置 derive_from');
+    if (config.derive_from) errors.push('固定时段模式不应配置数据推导来源');
   }
-  if (config.policy === 'runtime_variable' && config.allowed_horizons?.length && (config.min_horizon || config.max_horizon || config.horizon_step || config.derive_from)) errors.push('候选 horizon 模式不应配置 min/max/step/derive_from');
+  if (config.policy === 'runtime_variable' && config.allowed_horizons?.length && (config.min_horizon || config.max_horizon || config.horizon_step || config.derive_from)) errors.push('候选时段模式不应配置时段数范围、步长或数据推导来源');
   if (config.policy === 'data_derived') {
-    if (config.allowed_horizons?.length || config.min_horizon || config.max_horizon || config.horizon_step) errors.push('data_derived 不应配置候选值或 horizon 范围');
-    if (Object.keys(config.interval_minutes_by_horizon || {}).length || Object.keys(config.delta_t_by_horizon || {}).length) errors.push('data_derived 不应配置候选粒度映射');
+    if (config.allowed_horizons?.length || config.min_horizon || config.max_horizon || config.horizon_step) errors.push('数据推导模式不应配置候选值或时段数范围');
+    if (Object.keys(config.interval_minutes_by_horizon || {}).length || Object.keys(config.delta_t_by_horizon || {}).length) errors.push('数据推导模式不应配置候选粒度映射');
   }
-  if (config.allowed_horizons?.length && (config.interval_minutes !== undefined || config.delta_t !== undefined)) errors.push('候选 horizon 模式不能同时配置标量时间粒度');
-  if (!config.allowed_horizons?.length && config.interval_minutes !== undefined && config.delta_t !== undefined && Math.abs(config.delta_t - config.interval_minutes / 60) > 1e-8) errors.push('delta_t 必须等于 interval_minutes / 60');
+  if (config.allowed_horizons?.length && (config.interval_minutes !== undefined || config.delta_t !== undefined)) errors.push('候选时段模式不能同时配置固定时间粒度');
+  if (!config.allowed_horizons?.length && config.interval_minutes !== undefined && config.delta_t !== undefined && Math.abs(config.delta_t - config.interval_minutes / 60) > 1e-8) errors.push('时段长度（小时）必须等于时间粒度（分钟）除以 60');
   if (config.allowed_horizons?.length) errors.push(...candidateErrorsForValidation(config));
   if (config.policy === 'data_derived') {
     const source = draft.semantic.parameters.find(item => item.code === config.derive_from);
     const dimensions = source ? extractDimensions(source as unknown as Record<string, unknown>) : [];
-    if (!source || !dimensions.includes(timeSet) || (source.sourceType || source.source_type || 'runtime') !== 'runtime') errors.push('data_derived 的推导来源必须是维度包含时间集合的运行时参数');
-    if (!config.default_horizon && !derivePreviewHorizon(draft, config)) errors.push('data_derived 缺少可用于建模预览的样例序列或 default_horizon');
+    if (!source || !dimensions.includes(timeSet) || (source.sourceType || source.source_type || 'runtime') !== 'runtime') errors.push('数据推导来源必须是维度包含时间集合的运行时参数');
+    if (!config.default_horizon && !derivePreviewHorizon(draft, config)) errors.push('数据推导模式缺少可用于建模预览的样例序列或默认时段数');
   }
-  if (config.label_generation === 'auto' && !config.label_set) errors.push('自动生成时间标签时 label_set 必填');
+  if (config.label_generation === 'auto' && !config.label_set) errors.push('自动生成时间标签时，标签字段必填');
   if (draft.basic_info.builder_mode === 'generic_linear' && ['runtime_variable', 'data_derived'].includes(config.policy)) errors.push('当前通用公式模型尚未满足动态时间集合编译条件，请改为固定时段');
   return errors;
 }
@@ -364,17 +364,17 @@ export function validateDraftTimeDimension(draft: ModelDraft): string[] {
 function candidateErrorsForValidation(config: TimeDimensionConfig) {
   const errors: string[] = [];
   const allowed = config.allowed_horizons || [];
-  if (new Set(allowed).size !== allowed.length || allowed.some(item => !Number.isInteger(item) || item <= 0)) errors.push('候选 horizon 必须为不重复的正整数');
-  if (!config.default_horizon || !allowed.includes(config.default_horizon)) errors.push('默认 horizon 必须属于候选值');
+  if (new Set(allowed).size !== allowed.length || allowed.some(item => !Number.isInteger(item) || item <= 0)) errors.push('候选时段数必须为不重复的正整数');
+  if (!config.default_horizon || !allowed.includes(config.default_horizon)) errors.push('默认时段数必须属于候选值');
   const expected = new Set(allowed.map(String));
   for (const [name, mapping] of [['interval_minutes_by_horizon', config.interval_minutes_by_horizon], ['delta_t_by_horizon', config.delta_t_by_horizon]] as const) {
     const keys = Object.keys(mapping || {});
-    if (keys.length !== expected.size || keys.some(key => !expected.has(key))) errors.push(`${name} 必须完整覆盖候选 horizon`);
+    if (keys.length !== expected.size || keys.some(key => !expected.has(key))) errors.push(`${name === 'interval_minutes_by_horizon' ? '候选时间粒度映射' : '候选时段长度映射'}必须完整覆盖候选时段数`);
   }
   for (const horizon of allowed) {
     const interval = config.interval_minutes_by_horizon?.[String(horizon)];
     const delta = config.delta_t_by_horizon?.[String(horizon)];
-    if (!interval || !delta || Math.abs(delta - interval / 60) > 1e-8) errors.push(`${horizon} 点的 delta_t 必须等于时间粒度 / 60`);
+    if (!interval || !delta || Math.abs(delta - interval / 60) > 1e-8) errors.push(`${horizon} 点的时段长度（小时）必须等于时间粒度（分钟）除以 60`);
   }
   return errors;
 }

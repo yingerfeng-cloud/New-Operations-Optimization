@@ -1,4 +1,5 @@
-import { Button, Checkbox, Input, InputNumber, Select, Table, Tag } from 'antd';
+import { Button, Checkbox, Input, InputNumber, Select, Tag } from 'antd';
+import { ResizableTable as Table } from '../../../components/ResizableTable';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { RuntimeField } from '../../time-dimension';
 import { TimeSeriesPreview } from './TimeSeriesPreview';

@@ -121,6 +121,7 @@ def test_expression_type_parameter_variable_quadratic_and_nonlinear() -> None:
         variables=[{"code": "x", "type": "continuous"}, {"code": "y", "type": "continuous"}],
         constraints=[{"expression": "x[t] * y[t] <= limit[t]"}],
         objective_terms=[],
+        solver_name="HiGHS",
     )
     nonlinear = infer_problem_type(
         variables=[{"code": "x", "type": "continuous"}, {"code": "y", "type": "continuous"}],

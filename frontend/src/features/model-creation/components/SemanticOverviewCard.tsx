@@ -1,6 +1,7 @@
 import { Button, Empty, Space, Tag, Tooltip, Typography } from 'antd';
 import { ApartmentOutlined, BranchesOutlined, EditOutlined, FunctionOutlined, NodeIndexOutlined, PlusOutlined } from '@ant-design/icons';
 import type { ModelDraft } from '../stores/modelCreationStore';
+import { modelFormulaStatusLabel } from '../utils/modelCheckPresentation';
 
 function formatList(value?: string[]) {
   return (value || []).join(', ');
@@ -187,7 +188,7 @@ export function SemanticOverviewCard({
         key: `rule-${item.formula_id}-${index}`,
         code: item.formula_id,
         name: item.name,
-        meta: item.compile_status,
+        meta: modelFormulaStatusLabel(item.compile_status),
         color: item.compile_status === 'ready' ? 'green' : 'orange',
       })),
       note: undefined,

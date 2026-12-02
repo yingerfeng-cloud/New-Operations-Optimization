@@ -1,4 +1,5 @@
-import { Alert, Button, Card, Descriptions, Space, Table, Typography } from 'antd';
+import { Alert, Button, Card, Descriptions, Space, Typography } from 'antd';
+import { ResizableTable as Table } from '../../components/ResizableTable';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient, unwrap } from '../../api/client';
 import { QueryState } from '../../components/QueryState';

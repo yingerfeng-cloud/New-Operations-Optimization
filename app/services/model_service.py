@@ -22,6 +22,7 @@ from app.model_components.lifecycle import (
 )
 from app.model_draft import finalize_model_draft, normalize_component_model_package, normalize_generic_model_package
 from app.problem_type_diagnosis import (
+    infer_problem_type_from_generic_spec,
     infer_problem_type_from_component_spec,
     infer_problem_type_from_draft,
     validate_problem_type_override,
@@ -30,6 +31,7 @@ from app.schemas.model import AssetPackage, AssetView, ModelPackage, ModelView
 from app.semantic.semantic_validator import RuntimeParameterValidator
 from app.services.function_asset_service import get_function_asset, validate_function_asset
 from app.services.model_time_dimension_service import normalize_model_time_dimension_contract, validate_model_time_dimension_contract
+from app.services.time_dimension_service import model_time_metadata
 from app.services.model_set_reference_validator import validate_set_references
 from app.services.model_version_service import model_version_service
 from app.solvers.solver_router import solver_router
@@ -108,6 +110,16 @@ class ModelService:
         if not model:
             raise HTTPException(status_code=404, detail="Model not found")
         return model
+
+    def get_editor_model(self, model_id: str) -> ModelView:
+        model = self.get_model(model_id)
+        draft = model.model_draft or {}
+        diagnosis = draft.get("problem_type_diagnosis") or {}
+        if model.build_mode in {"template_based", "domain_builder"} and draft and not diagnosis.get("native_builder"):
+            diagnosis = self._diagnose_problem_type(model)
+            if diagnosis.get("native_builder"):
+                draft = {**draft, "inferred_problem_type": diagnosis["inferred_problem_type"], "problem_type_diagnosis": diagnosis}
+        return model.model_copy(update={"model_draft": draft, "ui_metadata": model_time_metadata(model)})
 
     def update_model(self, model_id: str, model: ModelPackage, *, expected_content_hash: str | None = None) -> ModelView:
         with STORE.lock:
@@ -401,7 +413,7 @@ class ModelService:
         return {"id": model_id, "status": "deleted"}
 
     def copy_model(self, model_id: str) -> ModelView:
-        model = self.get_model(model_id)
+        model = self.get_editor_model(model_id)
         from app.services.function_dependencies import dependency_snapshots
         dependency_snapshots(model, require_pinned=bool(model.published_at))
         copied = ModelPackage(**model.model_dump(exclude={
@@ -750,7 +762,7 @@ class ModelService:
             "inferred_problem_type": (model.model_draft or {}).get("inferred_problem_type") or (model.component_spec or {}).get("inferred_problem_type"),
             "problem_type_diagnosis": (model.model_draft or {}).get("problem_type_diagnosis") or (model.component_spec or {}).get("problem_type_diagnosis") or {},
             "component_schema": model.component_schema,
-            "ui_metadata": model.ui_metadata,
+            "ui_metadata": model_time_metadata(model),
             "semantic_schema": model.semantic_spec,
             "parameter_schema": self._runtime_parameter_schema(model),
             "input_contract": model.input_contract,
@@ -759,7 +771,7 @@ class ModelService:
 
     def asset_detail(self, model_id: str) -> dict[str, Any]:
         from app.services.invocation_service import invocation_service
-        model = self.get_model(model_id)
+        model = self.get_editor_model(model_id)
         invocations = []
         with STORE.lock:
             records = list(STORE.invocations.values())
@@ -1155,13 +1167,18 @@ class ModelService:
         return errors
 
     def _diagnose_problem_type(self, model: ModelPackage | ModelView) -> dict[str, Any]:
-        if model.build_mode in {"template_based", "domain_builder"} and self._template_code(model) == "nonlinear_hydro_power_demo":
-            return {"inferred_problem_type": "NLP", "effective_problem_type": "NLP", "requested_problem_type": "NLP",
-                    "recommended_problem_type": "NLP", "recommended_solver": "Ipopt", "solver": "Ipopt",
-                    "solver_supported": True, "publish_valid": True, "warnings": ["NLP 只保证局部求解，需核查初值与边界。"]}
+        if model.build_mode == "generic_linear" and model.generic_spec:
+            return infer_problem_type_from_generic_spec(
+                model.generic_spec, solver_name=model.solver,
+                requested_problem_type=model.model_problem_type or model.problem_type,
+            )
         draft = deepcopy(model.model_draft or {})
         if draft:
             basic = draft.setdefault("basic_info", {})
+            if model.build_mode in {"template_based", "domain_builder"}:
+                basic["builder_mode"] = model.build_mode
+                basic["template_code"] = self._template_code(model)
+                draft["runtime_parameters"] = {**(model.semantic_spec.get("sample_runtime_parameters") or {}), **(draft.get("runtime_parameters") or {}), **model.parameters}
             basic.setdefault("solver", model.solver)
             basic.setdefault("problem_type", model.model_problem_type or model.problem_type)
             return infer_problem_type_from_draft(draft, model.solver)

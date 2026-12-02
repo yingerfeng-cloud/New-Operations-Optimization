@@ -211,7 +211,29 @@ export function managedTimeFields(config: TimeDimensionConfig) {
   if (config.label_generation === 'auto' && config.label_set) fields.add(config.label_set);
   if (config.interval_minutes !== undefined || Object.keys(config.interval_minutes_by_horizon).length || config.label_generation === 'auto') fields.add('interval_minutes');
   if (config.delta_t !== undefined || Object.keys(config.delta_t_by_horizon).length || fields.has('interval_minutes')) fields.add('delta_t');
+  if (config.policy === 'fixed' && fields.has('delta_t')) fields.add('time_step_seconds');
   return fields;
+}
+
+export function fixedTimeInputError(config: TimeDimensionConfig, input: Record<string, unknown>): string | undefined {
+  if (config.policy !== 'fixed') return;
+  const minutes = config.interval_minutes ?? (config.delta_t === undefined ? undefined : config.delta_t * 60);
+  const expected = { horizon: config.default_horizon, interval_minutes: minutes, delta_t: config.delta_t ?? (minutes === undefined ? undefined : minutes / 60), time_step_seconds: minutes === undefined ? undefined : minutes * 60 };
+  for (const [field, value] of Object.entries(expected)) {
+    if (value === undefined || !(field in input)) continue;
+    const raw = input[field];
+    const number = typeof raw === 'number' || typeof raw === 'string' && raw.trim() ? Number(raw) : NaN;
+    if (!Number.isFinite(number) || Math.abs(number - value) > 1e-8) {
+      return `模型时间轴固定为 ${config.default_horizon} 点${minutes === undefined ? '' : `、每点 ${minutes} 分钟`}，${field} 应为 ${value}。`;
+    }
+  }
+  if (config.label_generation === 'auto' && config.label_set && config.label_set in input && config.default_horizon) {
+    const labels = input[config.label_set];
+    const generated = runtimeTimeLabels(config, [], {}, config.default_horizon, minutes);
+    if (!Array.isArray(labels) || labels.length !== generated.length || generated.some((label, i) => labels[i] !== label)) {
+      return `${config.label_set} 与模型固定时间轴不一致，请使用模型生成的时段标签。`;
+    }
+  }
 }
 
 export const stripSystemTimeParameters = (parameters: Record<string, unknown>, config: TimeDimensionConfig) => Object.fromEntries(Object.entries(parameters).filter(([key]) => !managedTimeFields(config).has(key)));

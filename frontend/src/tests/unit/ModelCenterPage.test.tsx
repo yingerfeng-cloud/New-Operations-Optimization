@@ -157,6 +157,15 @@ test('renders model center metrics and basic asset detail', async () => {
   expect(screen.getByText('run_day_ahead_dispatch')).toBeInTheDocument();
 }, 30000);
 
+test('scenario URL filters the model list and resetting restores all models', async () => {
+  testState.routeId = undefined;
+  renderWithQueryClient(<MemoryRouter initialEntries={['/models?scenario=other&scene=其他场景']}><ModelCenterPage /></MemoryRouter>);
+  await screen.findByText('其他场景');
+  await waitFor(() => expect(screen.queryByText('日前调度模型', { exact: true })).not.toBeInTheDocument());
+  fireEvent.click(screen.getByRole('button', { name: /重\s*置/ }));
+  expect(await screen.findByText('日前调度模型', { exact: true })).toBeInTheDocument();
+});
+
 test('renders semantic and generic model panels', () => {
   cleanup();
   render(<ModelSemanticPanel model={testState.modelSample} detail={testState.assetDetail} />);

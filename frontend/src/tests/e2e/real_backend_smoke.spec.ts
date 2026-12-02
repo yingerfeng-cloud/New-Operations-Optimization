@@ -42,9 +42,9 @@ async function compileAndApplyFormula(page: Page, value: string) {
   ]);
 }
 
-test('@real real backend smoke creates generic model draft and runs backend testModel', async ({ page }) => {
+test('@real real backend smoke creates generic model draft and runs backend testModel', async ({ page, request }) => {
   await page.goto('/models/create?mode=new');
-  await expect(page.getByText('空白创建模型').first()).toBeVisible();
+  await expect(page.locator('[data-field-code="name"] input')).toBeVisible();
 
   const scenarioSelect = page.locator('.ant-form-item').filter({ hasText: '业务场景' }).locator('.ant-select').first();
   await expect(scenarioSelect).toBeVisible();
@@ -82,7 +82,7 @@ test('@real real backend smoke creates generic model draft and runs backend test
   await page.getByRole('button', { name: '新增约束公式' }).click();
   await compileAndApplyFormula(page, 'p_grid >= load');
   await page.getByRole('button', { name: '编译模型（后端权威）' }).click();
-  await expect(page.getByRole('dialog', { name: 'generic_spec 权威编译成功' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: '通用模型结构权威编译成功' })).toBeVisible();
   await page.getByRole('button', { name: '知道了' }).click();
 
   await page.getByRole('button', { name: '下一步' }).click();
@@ -92,16 +92,33 @@ test('@real real backend smoke creates generic model draft and runs backend test
   await expect(page.getByText('缺失', { exact: true })).toHaveCount(0);
 
   await page.getByRole('button', { name: '下一步' }).click();
-  await expect(page.getByText('发布前校验全部通过')).toBeVisible();
-  const saveResponsePromise = page.waitForResponse(response => response.url().endsWith('/api/models') && response.request().method() === 'POST');
-  await page.getByRole('button', { name: '保存草稿' }).click();
-  const saveResponse = await saveResponsePromise;
-  expect(saveResponse.ok(), await saveResponse.text()).toBeTruthy();
+  const testButton = page.getByTestId('model-test-run-button');
+  await expect(testButton).toBeEnabled();
+  const publishButton = page.getByRole('button', { name: '发布模型' });
+  await expect(publishButton).toBeDisabled();
 
-  const testResponsePromise = page.waitForResponse(response => /\/api\/models\/[^/]+\/test-jobs$/.test(response.url()) && response.request().method() === 'POST');
-  await page.getByTestId('model-test-run-button').click();
+  // Autosave may already have created this asset; an explicit save can update
+  // it or reuse the saved snapshot without another POST.
+  await page.getByRole('button', { name: '保存草稿' }).click();
+  await expect(page.getByText('草稿已保存', { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/models\/[^/]+\/edit$/);
+  const modelId = new URL(page.url()).pathname.split('/')[2];
+
+  const testResponsePromise = page.waitForResponse(response => response.url().endsWith(`/api/models/${modelId}/test-jobs`) && response.request().method() === 'POST');
+  await testButton.click();
   const testResponse = await testResponsePromise;
   expect(testResponse.ok(), await testResponse.text()).toBeTruthy();
-  await expect(page.getByText(/测试运行结果|后端返回错误/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('测试运行结果', { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(publishButton).toBeEnabled();
 
+  const modelResponse = await request.get(`/api/models/${modelId}`);
+  expect(modelResponse.ok(), await modelResponse.text()).toBeTruthy();
+  const testedModel = await modelResponse.json();
+  expect(testedModel.status).toBe('trial');
+  expect(testedModel.tested_model_id).toBe(modelId);
+  expect(testedModel.content_hash).toBeTruthy();
+  expect(testedModel.tested_content_hash).toBe(testedModel.content_hash);
+  expect(testedModel.dry_run_result.structure_check.status).toBe('passed');
+  expect(testedModel.dry_run_result.solver_check.status).toBe('passed');
+  expect(testedModel.dry_run_result.solver_check.objective_value).toBeCloseTo(10);
 });

@@ -75,6 +75,16 @@ test('page-level modeling entry starts blank instead of silently selecting the f
   expect(navigate).toHaveBeenCalledWith('/models/create?mode=new');
 });
 
+test('scenario names link to model assets with the stable scenario id and display name', async () => {
+  renderPage();
+  const card = await screen.findByTestId('scenario-card-cascade_hydro_day_ahead');
+  const link = within(card).getByRole('link', { name: '梯级水电日前调度' });
+  const url = new URL(link.getAttribute('href')!, 'http://localhost');
+  expect(url.pathname).toBe('/models');
+  expect(url.searchParams.get('scenario')).toBe('cascade_hydro_day_ahead');
+  expect(url.searchParams.get('scene')).toBe('梯级水电日前调度');
+});
+
 test('shows real published count zero without static fallback', async () => {
   testState.models = [];
   renderPage();

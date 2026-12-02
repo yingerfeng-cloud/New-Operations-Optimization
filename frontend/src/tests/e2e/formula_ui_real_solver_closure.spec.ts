@@ -101,7 +101,7 @@ test('@real UI authoritative artifacts preserve four boundary semantics through 
   await expect(page.getByText(/8 条全部通过/)).toBeVisible();
   await page.getByRole('button', { name: '编译模型（后端权威）' }).click();
   const compileModal = page.locator('.ant-modal-confirm:visible');
-  await expect(compileModal.locator('.ant-modal-confirm-title')).toHaveText('generic_spec 权威编译成功');
+  await expect(compileModal.locator('.ant-modal-confirm-title')).toHaveText('通用模型结构权威编译成功');
   await compileModal.getByRole('button', { name: '知道了' }).click();
   const saveResponsePromise = page.waitForResponse(response => response.url().endsWith(`/api/models/${seeded.id}`) && response.request().method() === 'PUT');
   await page.getByRole('button', { name: '保存草稿' }).click();

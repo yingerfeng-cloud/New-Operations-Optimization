@@ -10,6 +10,7 @@ import { terminalTask } from '../../api/taskTracking';
 import { editWorkspaceKey, forgetWorkspaceRecovery, readWorkspaceRecovery } from './utils/workspaceRecovery';
 import type { ModelAsset } from '../../types/model';
 import { getSystemConfig } from '../../api/systemConfig';
+import { getSolverStatus } from '../../api/solvers';
 import { getTemplateDetail, getTemplates } from '../../api/templates';
 import { PageHeader } from '../../components/PageHeader';
 import { ErrorState, PageLoading } from '../../components/PageStates';
@@ -36,11 +37,11 @@ import { useFocusEditorContext } from './hooks/useFocusEditorContext';
 import { executeModelNavigationCommand, type ModelNavigationCommand } from './navigation/modelNavigationCommand';
 
 const stepMeta: ModelCreationStepMeta[] = [
-  { title: '基础信息', description: '选择业务场景、模型编码、建模模式和求解器。', sectionKeys: ['basic_info'] },
-  { title: '模型语义', description: '维护集合、参数、变量、业务规则和组件依赖关系。', sectionKeys: ['semantic_structure', 'component_dependencies', 'parameter_bindings'] },
+  { title: '基础信息', description: '选择业务场景、模型编码和建模模式。', sectionKeys: ['basic_info'] },
+  { title: '模型语义', description: '维护集合、参数、变量、业务规则和组件依赖关系。', sectionKeys: ['semantic_structure', 'time_dimension', 'component_dependencies', 'parameter_bindings'] },
   { title: '数学展开', description: '将业务语义展开为目标函数、约束条件和可编译公式。', sectionKeys: ['formula', 'problem_type'] },
   { title: '运行参数', description: '配置运行时输入、组件参数和函数资产绑定。', sectionKeys: ['runtime_parameters'] },
-  { title: '校验发布', description: '完成 dry-run、兼容性检查、测试运行和模型发布。', sectionKeys: ['solver_compatibility'] },
+  { title: '校验发布', description: '完成试运行、兼容性检查、测试运行和模型发布。', sectionKeys: ['solver_compatibility'] },
 ];
 
 const stepSections: StepSectionItem[][] = [
@@ -48,7 +49,7 @@ const stepSections: StepSectionItem[][] = [
   [{ key: 'overview', label: '语义概览' }, { key: 'dependencies', label: '组件依赖' }, { key: 'time', label: '时间维度' }, { key: 'sets', label: '集合' }, { key: 'parameters', label: '参数' }, { key: 'variables', label: '变量' }, { key: 'rules', label: '业务规则' }],
   [{ key: 'objective', label: '目标函数' }, { key: 'constraints', label: '约束条件' }, { key: 'mapping', label: '函数映射' }, { key: 'expansion', label: '组件展开' }, { key: 'compile', label: '编译预览', aliases: ['展开预览'] }, { key: 'debug', label: '高级调试' }],
   [{ key: 'time', label: '时间维度摘要' }, { key: 'basic', label: '基础参数', aliases: ['基础参数绑定'] }, { key: 'series', label: '时间序列' }, { key: 'functions', label: '函数资产', aliases: ['函数/曲线资产绑定'] }, { key: 'bindings', label: '参数绑定' }, { key: 'preview', label: '结构预览', aliases: ['运行参数结构预览'] }],
-  [{ key: 'validation', label: '模型校验', aliases: ['发布前校验'] }, { key: 'test', label: '测试运行' }, { key: 'compatibility', label: '兼容性', aliases: ['模型求解路径'] }, { key: 'publish-info', label: '发布信息', aliases: ['发布诊断'] }, { key: 'publish', label: '发布操作' }],
+  [{ key: 'validation', label: '模型校验' }, { key: 'publish-info', label: '发布信息' }, { key: 'compatibility', label: '兼容性' }, { key: 'test', label: '测试运行' }, { key: 'publish', label: '发布操作' }],
 ];
 
 interface ModelTestRequestContext {
@@ -119,6 +120,7 @@ export function ModelCreationPage() {
   }, []);
   const templates = useQuery({ queryKey: ['templates'], queryFn: getTemplates });
   const systemConfig = useQuery({ queryKey: ['system-config'], queryFn: getSystemConfig, retry: false });
+  const solverStatus = useQuery({ queryKey: ['solver-status'], queryFn: getSolverStatus, enabled: inspectionOpen, retry: false });
   const scenarioDictionary = systemConfig.data?.dictionaries?.business_scenarios;
   const configuredScenarios = useMemo(() => scenariosFromDictionary(scenarioDictionary), [scenarioDictionary]);
   const availableScenarios = useMemo(
@@ -498,6 +500,10 @@ export function ModelCreationPage() {
   const focusDirty = Boolean(focusStartSnapshotRef.current && focusStartSnapshotRef.current !== currentSnapshot);
   const testIsCurrent = Boolean(currentDraftModelId && testedAsset?.id === currentDraftModelId && testedAsset.snapshot === currentSnapshot);
   const validation = validateModelDraft(normalized);
+  const validationErrorCount = Object.values(validation.sections).flatMap(section => section.errors).length;
+  const pendingCheckCount = Object.values(validation.sections).filter(section => section.status === 'pending').length;
+  const selectedSolver = normalized.basic_info.solver.toLowerCase();
+  const solverAvailable = solverStatus.data ? selectedSolver === 'highs' ? solverStatus.data.highs?.available : selectedSolver === 'ipopt' ? solverStatus.data.ipopt?.available : false : undefined;
   const visibleStepLimit = showAllValidation ? stepMeta.length - 1 : Math.max(step, visitedThrough);
   const visibleSteps = stepMeta.slice(0, visibleStepLimit + 1);
   const visibleSectionKeys = visibleSteps.flatMap(item => item.sectionKeys);
@@ -558,7 +564,7 @@ export function ModelCreationPage() {
     setValidationResult(validation);
     const firstError = Object.values(validation.sections).flatMap(section => section.errors)[0];
     if (validation.valid) message.success('模型校验通过');
-    else message.error(firstError || '模型校验未通过');
+    else message.error(firstError || '模型检查尚未完成，请补齐模型定义后重试');
   };
 
   const openFocusEditor = () => {
@@ -607,22 +613,22 @@ export function ModelCreationPage() {
         {(modelTestTask.error || testRecoveryError) && <Alert type="warning" showIcon title={testRecoveryError || '测试任务暂未更新，本机记录已保留'} action={<Button onClick={() => void modelTestTask.refetch()}>恢复测试记录</Button>} />}
         {modelTestTask.data?.error && <Alert type="error" title={modelTestTask.data.error} />}
       </div>}
-      <ModelBuildSummaryBar draft={draft} validation={validation} blocker={firstBlocker} visibleSectionKeys={visibleSectionKeys} dirty={workspace.dirty} currentStepTitle={stepMeta[step].title} onInspection={() => setInspectionOpen(true)} actions={<Dropdown menu={{ items: [{ key: 'reset', label: '清空草稿', danger: true }], onClick: ({ key }) => { if (key === 'reset') confirmReset(); } }}><Button icon={<MoreOutlined />}>更多</Button></Dropdown>} />
+      <ModelBuildSummaryBar draft={draft} validation={validation} blocker={firstBlocker} visibleSectionKeys={visibleSectionKeys} dirty={workspace.dirty || !currentDraftModelId} currentStepTitle={stepMeta[step].title} onInspection={() => setInspectionOpen(true)} actions={<Dropdown menu={{ items: [{ key: 'reset', label: '清空草稿', danger: true }], onClick: ({ key }) => { if (key === 'reset') confirmReset(); } }}><Button icon={<MoreOutlined />}>更多</Button></Dropdown>} />
       <ModelCreationProgress currentStep={step} visitedThrough={visibleStepLimit} steps={stepMeta} validation={validation} onChange={enterStep} />
       <StepBody
         title={stepMeta[step].title}
         description={stepMeta[step].description}
       >
-        <StepSectionNav items={stepSections[step]} containerId="model-step-content" scrollContainer={mainScrollContainer} resetKey={step} onActiveChange={handleSectionChange} onFocus={step >= 1 && step <= 3 ? openFocusEditor : undefined} />
+        {step > 0 && <StepSectionNav items={stepSections[step]} containerId="model-step-content" scrollContainer={mainScrollContainer} resetKey={step} onActiveChange={handleSectionChange} onFocus={step >= 1 && step <= 3 ? openFocusEditor : undefined} />}
         <div id="model-step-content">{focusOpen ? <div className="focus-editor-placeholder">当前步骤已在聚焦编辑模式中打开。</div> : pages[step]}</div>
       </StepBody>
 
-      <ActionFooter left={<div className="model-footer-left"><Space wrap><Button disabled={step === 0} onClick={() => setStep(step - 1)}>上一步</Button><Button type="primary" disabled={step === 4} onClick={() => enterStep(step + 1)}>下一步</Button></Space><span className="model-footer-status">{saving || saveDraft.isPending ? '保存中' : saveError ? '服务端保存失败' : workspace.dirty ? '待自动保存' : lastSavedAt ? `已保存于 ${lastSavedAt}` : '已保存'}{backupAvailable && (workspace.dirty || lastSavedSnapshot) ? ' · 本机恢复副本已保留' : ''} · {validation.valid ? '无阻断项' : `${Object.values(validation.sections).flatMap(section => section.errors).length} 项阻断`} · {testIsCurrent ? '最近测试通过' : '当前版本待测试'}</span></div>}>
+      <ActionFooter left={<div className="model-footer-left"><Space wrap><Button disabled={step === 0} onClick={() => setStep(step - 1)}>上一步</Button><Button type="primary" disabled={step === 4} onClick={() => enterStep(step + 1)}>下一步</Button></Space><span className="model-footer-status">{saving || saveDraft.isPending ? '保存中' : saveError ? '服务端保存失败' : workspace.dirty ? '待自动保存' : lastSavedAt ? `已保存于 ${lastSavedAt}` : currentDraftModelId ? '已保存' : '未保存'}{backupAvailable && (workspace.dirty || lastSavedSnapshot) ? ' · 本机恢复副本已保留' : ''} · {validation.valid ? '无阻断项' : validationErrorCount ? `${validationErrorCount} 项阻断${pendingCheckCount ? ` · ${pendingCheckCount} 项待检查` : ''}` : `${pendingCheckCount} 项待检查`} · {testIsCurrent ? '最近测试通过' : '当前版本待测试'}</span></div>}>
         <Button onClick={validateCurrentDraft}>校验模型</Button>
         <Button loading={saveDraft.isPending} onClick={() => saveDraft.mutate()}>保存草稿</Button>
         <Button type={step === 4 || validation.valid ? 'primary' : 'default'} disabled={!validation.valid || !testIsCurrent || testRun.isPending || activeTest} loading={publish.isPending} title={!testIsCurrent ? '请先保存并测试当前修订' : undefined} onClick={() => publish.mutate()}>发布模型</Button>
       </ActionFooter>
-      {inspectionOpen && <ModelInspectionDrawer open draft={draft} workspace={workspace} validation={validation} steps={stepMeta} tested={testIsCurrent} onClose={() => setInspectionOpen(false)} onNavigate={navigateIssue} />}
+      {inspectionOpen && <ModelInspectionDrawer open draft={draft} workspace={workspace} validation={validation} steps={stepMeta} tested={testIsCurrent} solverAvailable={solverAvailable} solverStatusFailed={solverStatus.isError} onClose={() => setInspectionOpen(false)} onNavigate={navigateIssue} />}
       {focusOpen && <FocusEditor open modelName={draft.basic_info.name} objectName={stepMeta[step].title} dirty={focusDirty} onClose={() => closeFocusEditor()} onDiscard={() => closeFocusEditor(true)} onSave={async () => { await saveDraft.mutateAsync(); }} onValidate={validateCurrentDraft}>{pages[step]}</FocusEditor>}
     </PageShell>
   );

@@ -70,7 +70,7 @@ export async function mockApi(page: Page) {
     recent_logs: ['VALIDATING 参数校验通过', 'SOLVING HiGHS 求解完成'],
     trace: { model_code: 'browser_acceptance', horizon: 24 },
   };
-  await page.route('http://127.0.0.1:5178/api/**', async route => {
+  await page.route('**/api/**', async route => {
     const url = route.request().url();
     const method = route.request().method();
     let body: unknown = [];

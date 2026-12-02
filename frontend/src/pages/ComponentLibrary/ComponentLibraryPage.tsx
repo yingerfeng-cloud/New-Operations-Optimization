@@ -119,7 +119,6 @@ export function ComponentLibraryPage() {
       <PageHeader
         title="组件库管理"
         description="可复用约束组件、参数接口、依赖校验与版本发布。"
-        extra={<Button type="primary" onClick={() => { setViewId(undefined); setEditing(true); setValidation(undefined); }}>新建组件</Button>}
       />
       <MetricGrid>
         <MetricCard title="组件总数" value={rows.length} description="组件注册表" tone="blue" />
@@ -127,7 +126,7 @@ export function ComponentLibraryPage() {
         <MetricCard title="草稿" value={draftCount} description="校验发布后可用" tone="amber" />
         <MetricCard title="依赖异常" value={dependencyIssueCount} description="缺失、自依赖或循环" tone={dependencyIssueCount ? 'red' : 'neutral'} />
       </MetricGrid>
-      <Card className="content-card section-gap" title={`组件清单 · 生命周期已发布 ${publishedCount}`}>
+      <Card className="content-card section-gap" title={`组件清单 · 生命周期已发布 ${publishedCount}`} extra={<Button type="primary" onClick={() => { setViewId(undefined); setEditing(true); setValidation(undefined); }}>新建组件</Button>}>
         <Space wrap className="full-width component-filter-bar">
           <Select allowClear placeholder="分类" style={{ width: 140 }} value={filters.category} onChange={category => setFilters({ ...filters, category })} options={optionsFromDictionary(dictionaries?.component_categories, allRows, 'category')} />
           <Select allowClear placeholder="领域" style={{ width: 140 }} value={filters.domain} onChange={domain => setFilters({ ...filters, domain })} options={optionsFromDictionary(dictionaries?.component_domains, allRows, 'domain')} />

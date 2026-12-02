@@ -16,6 +16,7 @@ from app.model_components.objective_components import SINGLETON_OBJECTIVE_WEIGHT
 from app.model_components.lifecycle import COMPONENT_DRAFT_STATUS, normalize_component_asset_lifecycle
 from app.model_components.registry import component_definition, list_component_catalog
 from app.problem_type_diagnosis import infer_problem_type_from_draft, normalize_problem_type
+from app.variable_domains import variable_type
 from app.storage.memory_store import STORE
 
 COMPONENT_CONFIG_COMPONENTS = {"function_mapping_component", "piecewise_linear_curve", "function_mapping_2d_component"}
@@ -156,6 +157,7 @@ def create_generic_model_draft_from_template(template: dict[str, Any]) -> dict[s
             "scenario": template.get("scenario_name") or template.get("scenario", ""),
             "scenario_id": template.get("scenario_id"),
             "model_code": template.get("model_code") or template.get("code", ""),
+            **({"template_code": template["template_code"]} if template.get("template_code") else {}),
             "builder_mode": template.get("build_mode", "template_based"),
             "solver": template.get("solver", "HiGHS"),
         },
@@ -573,7 +575,7 @@ def _merge_by_code(base: list[dict[str, Any]], preferred_key: str, additions: li
 
 
 def _variable_domain(variable: dict[str, Any]) -> str:
-    raw = str(variable.get("domain") or variable.get("type") or "continuous").lower()
+    raw = variable_type(variable)
     if raw in {"binary", "bool", "boolean"}:
         return "Binary"
     if raw in {"integer", "int"}:

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 declare const process: { env: Record<string, string | undefined> };
-const origin = process.env.OPTIFORGE_NLP_URL || 'http://127.0.0.1:18031';
+const origin = process.env.OPTIFORGE_NLP_URL || '';
 const parameters = { k: 2, flow_min: 1, flow_max: 5, head_min: 1, head_max: 10, power_max: 25 };
 
 async function settings(page: Page, time = '20', flow = 2.5) {

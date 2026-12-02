@@ -26,7 +26,7 @@ function baseDraft(): ModelDraft {
 test('blocks generic linear publish before generic_spec compile', () => {
   const result = validateModelDraft(baseDraft());
   expect(result.valid).toBe(false);
-  expect(result.sections.formula.errors).toContain('generic_spec 尚未编译');
+  expect(result.sections.formula.errors).toContain('通用模型结构尚未编译');
 });
 
 test('blocks missing required runtime parameters', () => {
@@ -66,6 +66,25 @@ test('allows generated preview formulas to share a display name when their ids d
   expect(validateModelDraft(draft).sections.formula.errors).not.toContain('公式名称必须唯一：库容上下限组件');
 });
 
+test('native template previews can contain prose while executable constraints still need formulas', () => {
+  const draft = baseDraft();
+  draft.basic_info.builder_mode = 'template_based';
+  draft.basic_info.template_code = 'chp_dispatch';
+  draft.problem_type_diagnosis = { native_builder: { template_code: 'chp_dispatch', problem_type: 'LP' } };
+  draft.formulas = [{
+    ...draft.formulas[0], kind: 'constraint', dsl_formula: 'heat power feasible region', solve_participation: 'preview_only',
+  }];
+
+  const preview = validateModelDraft(draft);
+  expect(preview.sections.formula.status).toBe('passed');
+  expect(preview.problemType).toBe('LP');
+
+  draft.formulas[0].solve_participation = 'solve_active';
+  const active = validateModelDraft(draft);
+  expect(active.sections.formula.status).toBe('failed');
+  expect(active.sections.formula.errors.join(' ')).toContain('约束表达式必须包含');
+});
+
 test('blocks missing component dependencies', () => {
   const draft = baseDraft();
   draft.basic_info.builder_mode = 'component_based';
@@ -101,7 +120,7 @@ test('disabled components do not introduce dependency blockers', () => {
     parameters: [{ code: 'disabled_parameter', required: true }],
   }];
 
-  expect(validateModelDraft(draft).sections.component_dependencies.errors).toEqual([]);
+  expect(validateModelDraft(draft).sections.component_dependencies.errors).toEqual(['组件化建模至少选择一个启用的组件']);
   expect(validateModelDraft(draft).sections.parameter_bindings.errors).toEqual([]);
 });
 
@@ -124,4 +143,105 @@ test('requires model-stage bindings for required component parameter interfaces'
     status: 'bound',
   }];
   expect(validateModelDraft(draft).sections.parameter_bindings.errors).toEqual([]);
+});
+
+function completeScalarDraft(): ModelDraft {
+  const draft = createInitialDraft();
+  draft.basic_info.name = '标量模型';
+  draft.basic_info.scenario = '资源分配';
+  draft.semantic.variables = [{ code: 'p', name: '产量', variableType: 'continuous' }];
+  draft.formulas = [{ ...baseDraft().formulas[0], dsl_formula: 'p', display_formula: 'p', objective_direction: 'minimize' }];
+  draft.advanced.generic_spec = { formula_compiler: 'backend_authoritative_v2', variables: [{ name: 'p' }], objective: { terms: [{ var: 'p' }] }, constraints: [] };
+  return draft;
+}
+
+test('a blank draft has no diagnosed type and leaves dependent checks pending', () => {
+  const result = validateModelDraft(createInitialDraft());
+  expect(result.problemType).toBeUndefined();
+  expect(result.sections.problem_type).toMatchObject({ valid: false, status: 'pending', errors: [] });
+  expect(result.sections.solver_compatibility).toMatchObject({ valid: false, status: 'pending', errors: [] });
+  expect(result.sections.runtime_parameters.status).toBe('pending');
+  expect(result.sections.time_dimension.status).toBe('not_applicable');
+  expect(result.sections.component_dependencies.status).toBe('not_applicable');
+  expect(result.sections.parameter_bindings.status).toBe('not_applicable');
+  expect(result.valid).toBe(false);
+});
+
+test('cached metadata and a default solver cannot diagnose a blank model', () => {
+  const draft = createInitialDraft();
+  draft.basic_info.solver = 'Ipopt';
+  draft.advanced.generic_spec = { formula_compiler: 'backend_authoritative_v2', problem_type_diagnosis: { inferred_problem_type: 'NLP' } };
+  expect(validateModelDraft(draft).problemType).toBeUndefined();
+  expect(validateModelDraft(draft).sections.solver_compatibility.status).toBe('pending');
+});
+
+test('a compiled model without explicit constraints can be diagnosed and validated', () => {
+  const result = validateModelDraft(completeScalarDraft());
+  expect(result.valid).toBe(true);
+  expect(result.problemType).toBe('LP');
+  expect(result.sections.problem_type.status).toBe('passed');
+  expect(result.sections.solver_compatibility.status).toBe('passed');
+  expect(result.sections.runtime_parameters.status).toBe('not_applicable');
+});
+
+test('changing the solver does not change the mathematical problem type', () => {
+  const draft = completeScalarDraft();
+  draft.basic_info.solver = 'Ipopt';
+  const result = validateModelDraft(draft);
+  expect(result.problemType).toBe('LP');
+  expect(result.sections.problem_type.status).toBe('passed');
+  expect(result.sections.solver_compatibility).toMatchObject({ status: 'failed', valid: false, errors: ['求解器 Ipopt 不支持当前问题类型 LP'] });
+});
+
+test.each([
+  ['continuous', 'p', 'HiGHS', 'LP', true],
+  ['integer', 'p', 'HiGHS', 'MILP', true],
+  ['binary', 'p', 'Ipopt', 'MILP', false],
+  ['continuous', 'sin(p)', 'Ipopt', 'NLP', true],
+  ['continuous', 'sin(p)', 'HiGHS', 'NLP', false],
+  ['continuous', 'p^2', 'HiGHS', 'QP', false],
+  ['integer', 'p^2', 'HiGHS', 'MIQP', false],
+  ['integer', 'sin(p)', 'Ipopt', 'MINLP_RESERVED', false],
+] as const)('checks %s / %s / %s against actual type %s', (variableType, expression, solver, problemType, compatible) => {
+  const draft = completeScalarDraft();
+  draft.semantic.variables[0].variableType = variableType;
+  draft.formulas[0].dsl_formula = expression;
+  draft.basic_info.solver = solver;
+  const result = validateModelDraft(draft);
+  expect(result.problemType).toBe(problemType);
+  expect(result.sections.solver_compatibility.valid).toBe(compatible);
+  if (!compatible) expect(result.valid).toBe(false);
+});
+
+test('incomplete or stale compilation returns diagnosis and compatibility to pending', () => {
+  const draft = completeScalarDraft();
+  delete draft.advanced.generic_spec;
+  expect(validateModelDraft(draft).sections.problem_type.status).toBe('pending');
+  draft.advanced.generic_spec = { formula_compiler: 'backend_authoritative_v2' };
+  draft.formulas[0].compile_status = 'stale';
+  const stale = validateModelDraft(draft);
+  expect(stale.problemType).toBeUndefined();
+  expect(stale.sections.formula.status).toBe('failed');
+  expect(stale.sections.solver_compatibility.status).toBe('pending');
+});
+
+test('integer variables are not hidden by an older LP diagnosis', () => {
+  const draft = completeScalarDraft();
+  draft.semantic.variables[0].domain = 'NonNegativeIntegers';
+  delete draft.semantic.variables[0].variableType;
+  draft.advanced.generic_spec!.problem_type_diagnosis = { inferred_problem_type: 'LP' };
+  expect(validateModelDraft(draft).problemType).toBe('MILP');
+});
+
+test('a previous nonlinear diagnosis does not survive a change to linear formulas', () => {
+  const draft = completeScalarDraft();
+  draft.advanced.generic_spec!.problem_type_diagnosis = { inferred_problem_type: 'MINLP_RESERVED' };
+  expect(validateModelDraft(draft)).toMatchObject({ valid: true, problemType: 'LP' });
+});
+
+test('disabled components and formulas do not change the type or add blockers', () => {
+  const draft = completeScalarDraft();
+  draft.components = [{ component_id: 'function_mapping_2d_component', enabled: false, problem_type: 'MINLP_RESERVED', solve_strategy: 'triangulated_milp_exact' }];
+  draft.formulas.push({ ...draft.formulas[0], formula_id: 'disabled', name: '停用约束', kind: 'constraint', solve_participation: 'disabled', dsl_formula: 'sin(p)', compile_status: 'draft' });
+  expect(validateModelDraft(draft)).toMatchObject({ valid: true, problemType: 'LP' });
 });

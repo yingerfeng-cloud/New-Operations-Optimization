@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import os
 import uuid
 from copy import deepcopy
 from pathlib import Path
+
+import pytest
 
 from app.builders.generic_linear_builder import GenericLinearBuilder
 from app.generic_formula_compiler import compile_generic_formula_spec
@@ -116,18 +119,26 @@ def test_template_based_models_have_executable_generic_spec(client) -> None:
         assert body["dry_run_result"].get("structure_check", {}).get("status") in {None, "passed"}
 
 
-def test_all_template_based_models_clone_publish_test_success(client) -> None:
-    representative = TEMPLATE_BASED_MODELS[0]
-    for code in TEMPLATE_BASED_MODELS:
-        cloned = client.post(f"/api/templates/{code}/clone")
-        assert cloned.status_code == 200, cloned.text
-        model_id = cloned.json()["id"]
-        published = test_and_publish_model(client, model_id)
-        assert published.status_code == 200, published.text
-        if code != representative:
-            continue
-        tested = client.post(f"/api/models/{model_id}/test", json={"parameters": template_library.sample_runtime_parameters(code)})
-        assert tested.status_code == 200, tested.text
+@pytest.mark.parametrize("code", sorted(template_library.templates))
+def test_all_template_based_models_clone_publish_test_success(client, code) -> None:
+    template = template_library.get_template(code)
+    if template.get("solver") == "Ipopt" and os.getenv("REQUIRE_IPOPT") != "1":
+        from app.solvers.nlp_adapter import NLPSolverAdapter
+        if not NLPSolverAdapter().available():
+            pytest.skip("Ipopt unavailable")
+
+    cloned = client.post(f"/api/templates/{code}/clone")
+    assert cloned.status_code == 200, cloned.text
+    model_id = cloned.json()["id"]
+    sample = template["sample_runtime_parameters"]
+    published = test_and_publish_model(client, model_id, sample).json()
+    invoked = client.post(f"/api/models/{model_id}/invoke", json={"parameters": sample, "options": {"mode": "sync", "explain": False}})
+    assert invoked.status_code == 200, invoked.text
+    result = invoked.json()
+    assert result["status"] == "SUCCESS", result.get("error")
+    assert result["objective_value"] is not None
+    task = client.get(f"/api/tasks/{result['task_id']}").json()
+    assert task["problem_type"] == published["dry_run_result"]["solver_check"]["problem_type"]
 
 
 def test_all_pv_storage_component_templates_publish_success(client) -> None:

@@ -60,16 +60,17 @@ test('runs test callback and renders dry-run result summary', async () => {
   });
   render(<Step5ReviewPublish draft={draft} validation={validateModelDraft(draft)} onTest={onTest} />);
 
-  fireEvent.click(screen.getByText('测试运行'));
+  fireEvent.click(screen.getByRole('button', { name: '测试运行' }));
 
   await waitFor(() => expect(onTest).toHaveBeenCalledTimes(1));
   expect(await screen.findByText('测试运行结果')).toBeInTheDocument();
   expect(screen.getByText('试运行')).toBeInTheDocument();
-  expect(screen.getAllByText('passed').length).toBeGreaterThan(0);
+  expect(screen.getAllByText('通过').length).toBeGreaterThan(0);
 });
 
 test('renders 2D PWL MILP risk diagnostics', () => {
   const draft = validDraft();
+  draft.basic_info.builder_mode = 'component_based';
   draft.components = [{
     type: 'function_mapping_2d_component',
     function_asset_id: 'hydro_power_surface_001',

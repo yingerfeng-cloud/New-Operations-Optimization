@@ -1,5 +1,6 @@
 import { ContextNote } from '../../components/ContextNote';
-import { Alert, Button, Card, Select, Space, Table, Typography, message } from 'antd';
+import { Alert, Button, Card, Select, Space, Typography, message } from 'antd';
+import { ResizableTable as Table } from '../../components/ResizableTable';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';

@@ -11,7 +11,7 @@ function nlpDraft(problemType = 'NLP'): ModelDraft {
   draft.time_dimension = { schema_version: 1, enabled: true, policy: 'fixed', default_horizon: 1, time_set: 'time', state_time_set: null, editable: false };
   draft.basic_info.solver = 'Ipopt';
   draft.semantic.sets = [{ code: 'time', name: '时段', values: [0], type: 'time_period', dimensionType: 'time_period', managed_by: 'time_dimension' }];
-  draft.semantic.variables = [{ code: 'p', name: '出力', dimension: ['time'], domain: 'NonNegativeReals' }];
+  draft.semantic.variables = [{ code: 'p', name: '出力', dimension: ['time'], domain: problemType === 'MINLP_RESERVED' ? 'Integers' : 'NonNegativeReals' }];
   draft.semantic.parameters = [{ code: 'load', name: '负荷', dimension: ['time'], sourceType: 'runtime', source_type: 'runtime', required: true }];
   draft.runtime_parameters = { horizon: 1, time: [0], load: [100] };
   draft.formulas = [{
@@ -19,8 +19,8 @@ function nlpDraft(problemType = 'NLP'): ModelDraft {
     name: '目标',
     kind: 'objective',
     objective_direction: 'minimize',
-    display_formula: 'p[t]',
-    dsl_formula: 'p[t]',
+    display_formula: 'sin(p[t])',
+    dsl_formula: 'sin(p[t])',
     tokens: [],
     foreach: [],
     referenced_sets: [],
@@ -37,12 +37,9 @@ function nlpDraft(problemType = 'NLP'): ModelDraft {
     constraints: [],
     objective: { terms: [{ var: 'p', key: ['time'], foreach: ['time'] }] },
   };
-  draft.advanced.component_spec = {
-    model_problem_type: problemType,
-    problem_type_diagnosis: {
+  draft.advanced.generic_spec.problem_type_diagnosis = {
       inferred_problem_type: problemType,
       recommended_solver: problemType === 'NLP' ? 'Ipopt' : undefined,
-    },
   };
   return draft;
 }
@@ -85,6 +82,6 @@ test('MINLP_RESERVED 阻断发布', () => {
   const draft = nlpDraft('MINLP_RESERVED');
   render(<Step5ReviewPublish draft={draft} validation={validateModelDraft(draft)} onTest={vi.fn()} solverStatus={ipoptAvailable} />);
 
-  expect(screen.getByText('MINLP_RESERVED 发布被阻断')).toBeInTheDocument();
+  expect(screen.getByText('MINLP 发布被阻断')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: '测试运行' })).toBeDisabled();
 });

@@ -49,6 +49,18 @@ Docker defaults:
 
 Docker seeds the built-in Agent Skill packages into the persistent data directory on first start. Newly generated packages and their enabled/disabled state therefore survive container recreation without overwriting existing local packages. Docker uses the same `app/`, `frontend/`, and `tests/` code paths. It does not introduce a second backend or a separate Ipopt service.
 
+The Dockerfile uses separate frontend build and runtime stages. Node.js 22 and
+the npm dependencies are installed only in `frontend-build`; the final image
+receives the compiled `frontend/dist` assets and the package manifests for
+dependency inspection. It contains no Node.js, npm, frontend source tree, or
+`node_modules`. Python, HiGHS, Ipopt, and the existing backend acceptance scripts
+and tests remain available in the runtime image.
+
+The build context excludes all `frontend/playwright-report-*` variants, exported
+documents under `docs/exports/`, local agent configuration, caches, and runtime
+data. Updating application code or the dependency manifests requires rebuilding
+the image; clearing local caches does not require changing the Dockerfile.
+
 ## Acceptance Commands
 
 Native ordinary environment:

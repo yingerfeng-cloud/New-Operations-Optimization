@@ -1,0 +1,16 @@
+{
+  "horizon": 24,
+  "delta_t": 1,
+  "storage": ["B1"],
+  "electricity_price": [
+    100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
+    400, 400, 400, 400, 400, 400, 400, 400, 400, 400, 400, 400
+  ],
+  "storage_capacity": {"B1": 20},
+  "soc_min": {"B1": 0},
+  "initial_soc": {"B1": 0},
+  "charge_power_max": {"B1": 10},
+  "discharge_power_max": {"B1": 10},
+  "charge_efficiency": {"B1": 0.8},
+  "discharge_efficiency": {"B1": 0.9}
+}

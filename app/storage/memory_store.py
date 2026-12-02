@@ -37,6 +37,7 @@ RETIRED_RUNTIME_FIELDS = {"legacy_preset", "legacy_used_as"}
 class MemoryStore:
     def __init__(self) -> None:
         self.lock = threading.RLock()
+        self.persistence_failed = False
         self.scheduler = threading.Semaphore(4)
         self.models: dict[str, ModelView] = {}
         self.assets: dict[str, AssetView] = {}
@@ -62,6 +63,8 @@ class MemoryStore:
         root = Path(__file__).resolve().parents[2]
         runtime_store = os.getenv("OPTIFORGE_RUNTIME_STORE") or os.getenv("RUNTIME_STORE_PATH") or str(root / "data" / "runtime_store.json")
         self._persistence_path = Path(runtime_store)
+        from app.services.storage_health import hold_writer
+        self.writer_lock = hold_writer(self._persistence_path)
         self._load_runtime()
 
     @property
@@ -123,6 +126,7 @@ class MemoryStore:
                     os.fsync(handle.fileno())
                 os.replace(temporary_path, self._persistence_path)
             except Exception:
+                self.persistence_failed = True
                 LOGGER.exception("Failed to persist runtime store to %s", self._persistence_path)
                 try:
                     temporary_path.unlink(missing_ok=True)
@@ -188,6 +192,8 @@ class MemoryStore:
             except OSError:
                 LOGGER.exception("Runtime store is corrupt and backup creation failed: %s", self._persistence_path)
             LOGGER.exception("Runtime store is corrupt; preserved backup at %s", backup)
+            if os.environ.get("OPTIFORGE_STRICT_STORAGE") == "1":
+                raise RuntimeError("运行记录无法读取，请从已验证的备份恢复到新数据目录") from None
 
     def _migrate_payload(self, payload: Any) -> dict[str, Any]:
         if not isinstance(payload, dict):

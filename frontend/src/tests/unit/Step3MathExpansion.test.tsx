@@ -151,7 +151,7 @@ test('Step3 generic builder composes only backend authoritative fragments into g
   expect(screen.getByText('待编译')).toBeInTheDocument();
   fireEvent.click(screen.getByText('编译模型（后端权威）'));
   await waitFor(() => expect(screen.getByText('已生成')).toBeInTheDocument());
-  expect(screen.getByText('generic_spec 预览')).toBeInTheDocument();
+  expect(screen.getByText('通用模型结构预览')).toBeInTheDocument();
   expect(screen.getByText(/"formula_compiler": "backend_authoritative_v2"/)).toBeInTheDocument();
   expect(screen.getAllByText(/"source_formula_id"/).length).toBeGreaterThan(0);
   expect(expandFormulaMock).toHaveBeenCalledTimes(2);
@@ -183,8 +183,8 @@ test('Step3 exposes weighted objective mode, global direction and normalized sum
     { ...formula('objective', 'sum(p[u,t] for u in unit for t in time) + 1'), formula_id: 'revenue', name: '收益', objective_direction: 'maximize', weight: 3 },
   ];
   renderWithQueryClient(<Harness initial={draft} />);
-  expect(screen.getByText('weighted_sum 加权和')).toBeInTheDocument();
-  expect(screen.getAllByText('minimize').length).toBeGreaterThan(0);
+  expect(screen.getByText('加权和')).toBeInTheDocument();
+  expect(screen.getAllByText('最小化').length).toBeGreaterThan(0);
   expect(screen.getByText(/\+2 × 成本/)).toBeInTheDocument();
   expect(screen.getByText(/-3 × 收益/)).toBeInTheDocument();
 });
@@ -330,10 +330,10 @@ test('Step3 excludes display_only strategy and warns for convex hull approximati
   fireEvent.click(await screen.findByText(/水电出力曲面/));
 
   fireEvent.mouseDown(await screen.findByLabelText('求解策略'));
-  fireEvent.click((await screen.findAllByText(/convex_hull_lp_approx/)).at(-1)!);
-  expect(await screen.findByText('convex_hull_lp_approx 非精确近似')).toBeInTheDocument();
+  fireEvent.click((await screen.findAllByText('凸包 LP 近似（非精确）')).at(-1)!);
+  expect(await screen.findByText('凸包 LP 非精确近似')).toBeInTheDocument();
 
-  expect(screen.queryByText('display_only - 仅展示')).not.toBeInTheDocument();
+  expect(screen.queryByText('仅展示（不可用于求解）')).not.toBeInTheDocument();
 });
 
 async function editExpression(dialog: HTMLElement, expression: string) {

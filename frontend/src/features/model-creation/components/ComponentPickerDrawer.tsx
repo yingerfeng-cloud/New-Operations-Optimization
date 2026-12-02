@@ -1,4 +1,5 @@
-import { Alert, Button, Drawer, Empty, Input, Space, Table, Tag, Tooltip, Typography } from 'antd';
+import { Alert, Button, Drawer, Empty, Input, Space, Tag, Tooltip, Typography } from 'antd';
+import { ResizableTable as Table } from '../../../components/ResizableTable';
 import { ReloadOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';

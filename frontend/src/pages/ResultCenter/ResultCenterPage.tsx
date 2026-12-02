@@ -17,6 +17,8 @@ import {
   ResultMetricsPanel,
   ResultNlpPanel,
 } from '../../features/result-center/ResultPanels';
+import { MarketReconciliation } from '../../features/result-center/MarketReconciliation';
+import { TaskReportActions, ReportArchive } from '../../features/result-center/TaskReportActions';
 import { buildResultLabelMap } from '../../features/result-center/resultLabels';
 import type { ResultViewDefinition, SolveResult } from '../../types/result';
 
@@ -50,6 +52,7 @@ function ResultView({ view, result, labelMap }: { view: ResultViewDefinition; re
 
 export function ResultCenterPage() {
   const [id, setId] = useState<string>();
+  const [archive, setArchive] = useState(false);
   useEffect(() => { const task = new URLSearchParams(window.location.search).get('task'); if (task) setId(task); }, []);
   const list = useQuery({ queryKey: ['results'], queryFn: getResults });
   const detail = useQuery({ queryKey: ['result', id], queryFn: () => getResult(id!), enabled: !!id });
@@ -69,7 +72,7 @@ export function ResultCenterPage() {
 
   return (
     <>
-      <PageHeader title="结果报告库" description="查看求解结果、关键指标、变量曲线、业务解释和 JSON 结果。导出报告（预留）位于结果详情高级操作，不作为主流程按钮开放。" />
+      <PageHeader title="结果报告库" description="查看任务结果、下载带来源的报告，并追溯复核记录。" />
       <MetricGrid columns={3}>
         <MetricCard title="归档报告" value={list.data === undefined ? '—' : rows.length} description="可查看的求解结果" tone="blue" />
         <MetricCard title="模型种类" value={list.data === undefined ? '—' : coveredModels} description="当前归档涉及的模型" tone="green" />
@@ -95,13 +98,15 @@ export function ResultCenterPage() {
         )}
         </QueryState>
       </Card>
+      <Space><Button onClick={() => setArchive(true)}>查看签署归档</Button><MarketReconciliation /></Space>
+      <Drawer title="签署归档" open={archive} onClose={() => setArchive(false)}>{archive && <ReportArchive />}</Drawer>
       <Drawer
         className="result-report-drawer"
         size="large"
         open={!!id}
         onClose={() => setId(undefined)}
         title={`结果报告 ${id || ''}`}
-        footer={<Space style={{ width: '100%', justifyContent: 'flex-end' }}><span className="muted">高级操作：导出报告预留，未作为主流程能力开放。</span><Button onClick={() => setId(undefined)}>关闭</Button></Space>}
+        footer={<Space style={{ width: '100%', justifyContent: 'flex-end' }}>{id && detail.data && <TaskReportActions key={id} taskId={id} />}<Button onClick={() => setId(undefined)}>关闭</Button></Space>}
       >
         <QueryState query={detail} title="结果报告">
         <ResultKpiStrip result={detail.data} labelMap={labelMap} />

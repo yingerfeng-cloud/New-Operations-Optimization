@@ -1,6 +1,7 @@
 import { ContextNote } from '../../components/ContextNote';
 import { CopyOutlined, SearchOutlined } from '@ant-design/icons';
-import { Alert, Button, Card, Collapse, Descriptions, Form, Input, Select, Space, Table, Tabs, Tag, Typography, message } from 'antd';
+import { Alert, Button, Card, Collapse, Descriptions, Form, Input, Select, Space, Tabs, Tag, Typography, message } from 'antd';
+import { ResizableTable as Table } from '../../components/ResizableTable';
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';

@@ -1,0 +1,166 @@
+/* Keep full formula text readable inside its allocated column. */
+:root .formula-management-table .ant-table-tbody > tr > td {
+  vertical-align: top;
+}
+
+:root .formula-management-expression {
+  display: block;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: #f5f7fb;
+  font-size: 12px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* A narrow summary rail needs full-width facts, followed by compact counts. */
+:root .model-summary-facts,
+:root .model-summary-counts {
+  margin: 0;
+}
+
+:root .model-summary-facts {
+  display: grid;
+  gap: 14px;
+}
+
+:root .model-summary-facts dt,
+:root .model-summary-counts dt {
+  color: #8492a6;
+  font-size: 12px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+:root .model-summary-facts dd {
+  margin: 3px 0 0;
+  color: #30445e;
+  line-height: 22px;
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+
+:root .model-summary-counts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid #edf1f7;
+}
+
+:root .model-summary-counts dd {
+  margin: 2px 0 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 28px;
+  color: #30445e;
+}
+
+:root .review-test-actions {
+  display: flex;
+  margin-top: 16px;
+}
+
+:root .scenario-model-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+:root .scenario-model-link:hover,
+:root .scenario-model-link:focus-visible {
+  color: #4368c6;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* Formula identity first; editing options and status share a second row. */
+:root .formula-builder-head {
+  display: block;
+}
+
+:root .formula-builder-meta-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+:root .formula-builder-meta-grid .ant-form-item {
+  margin-bottom: 0;
+}
+
+:root .formula-builder-meta-grid .ant-form-item-explain {
+  white-space: normal;
+}
+
+:root .formula-builder-config-row {
+  gap: 14px 24px;
+  align-items: flex-end;
+  margin-top: 16px;
+  padding-top: 14px;
+}
+
+:root .formula-builder-config-item,
+:root .formula-builder-control-section {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  min-width: 0;
+}
+
+:root .formula-builder-config-item > .ant-typography,
+:root .formula-builder-control-section > .ant-typography {
+  font-size: 12px;
+  line-height: 20px;
+}
+
+:root .formula-builder-config-item > .ant-radio-group,
+:root .formula-builder-config-item > .ant-tag,
+:root .formula-builder-control-section > .ant-radio-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  min-height: 32px;
+  margin: 0;
+}
+
+:root .formula-builder-control-actions {
+  margin-left: auto;
+  gap: 12px;
+  min-height: 32px;
+}
+
+:root .formula-symbol-search.ant-input-affix-wrapper {
+  width: 100%;
+  gap: 6px;
+}
+
+:root .formula-symbol-search.ant-input-affix-wrapper > input.ant-input {
+  min-width: 0;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+}
+
+@media (max-width: 900px) {
+  :root .formula-builder-meta-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  :root .formula-builder-meta-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  :root .formula-builder-control-actions {
+    margin-left: 0;
+  }
+}

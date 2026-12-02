@@ -16,7 +16,12 @@ class ResultService:
             raise HTTPException(status_code=404, detail="Task not found")
         if task.status != "SUCCESS" and not task.result:
             raise HTTPException(status_code=409, detail=f"Task is not completed: {task.status}")
-        return apply_result_presentation(task.result or {})
+        from app.services.task_report import metric_rows
+        result = apply_result_presentation(task.result or {})
+        semantic = task.request.payload.get("semantic_spec") or {}
+        result["metric_definitions"] = metric_rows(result, semantic.get("template_code") or semantic.get("model_code") or result.get("model_code"))
+        result["time_axis"] = task.request.payload.get("time_axis")
+        return result
 
     def list_results(self) -> list[dict[str, Any]]:
         with STORE.lock:

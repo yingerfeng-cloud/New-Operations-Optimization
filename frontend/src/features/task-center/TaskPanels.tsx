@@ -1,4 +1,5 @@
-import { Alert, Button, Card, Descriptions, Empty, Progress, Space, Table, Tabs, Tag, Timeline, Typography } from 'antd';
+import { Alert, Button, Card, Descriptions, Empty, Progress, Space, Tabs, Tag, Timeline, Typography } from 'antd';
+import { ResizableTable as Table } from '../../components/ResizableTable';
 import { useEffect, useMemo, useState } from 'react';
 import { LazyEChart } from '../../components/LazyEChart';
 import { JsonViewer } from '../../components/JsonViewer';

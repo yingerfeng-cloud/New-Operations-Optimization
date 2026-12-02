@@ -1,4 +1,5 @@
-import { Alert, Card, Descriptions, Empty, Space, Table, Tag } from 'antd';
+import { Alert, Card, Descriptions, Empty, Space, Tag } from 'antd';
+import { ResizableTable as Table } from '../../components/ResizableTable';
 import type { ReactNode } from 'react';
 import { LazyEChart } from '../../components/LazyEChart';
 import { JsonViewer } from '../../components/JsonViewer';
@@ -133,8 +134,9 @@ function ResultFieldName({ code, labels }: { code: unknown; labels?: ResultLabel
 
 export function ResultKpiStrip({ result, labelMap }: { result?: SolveResult; labelMap?: ResultLabelMap }) {
   const rows = metricRows(result);
+  const definitions = Array.isArray(result?.metric_definitions) ? result.metric_definitions as Array<{key: string; unit: string}> : [];
   return rows.length
-    ? <ResultSummaryGrid items={rows.map(([key, value]) => ({ key, label: <ResultFieldName code={key} labels={labelMap} />, value }))} />
+    ? <ResultSummaryGrid items={rows.map(([key, value]) => ({ key, label: <><ResultFieldName code={key} labels={labelMap} /> {definitions?.find(row => row.key === key)?.unit}</>, value }))} />
     : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无关键指标" />;
 }
 
@@ -170,6 +172,7 @@ export function ResultChartPanel({ result, labelMap }: { result?: SolveResult; l
 }
 
 export function ResultMetricsPanel({ result, labelMap }: { result?: SolveResult; labelMap?: ResultLabelMap }) {
+  const definitions = Array.isArray(result?.metric_definitions) ? result.metric_definitions as Array<{key: string; unit: string; source: string}> : [];
   return (
     <Table
       size="small"
@@ -179,6 +182,8 @@ export function ResultMetricsPanel({ result, labelMap }: { result?: SolveResult;
       columns={[
         { title: '指标', dataIndex: 'key', render: value => <ResultFieldName code={value} labels={labelMap} /> },
         { title: '值', dataIndex: 'value', render: (value, row) => resultValue(value, String(row.key || '')) },
+        { title: '单位', render: (_, row) => definitions?.find(item => item.key === row.key)?.unit || '未声明' },
+        { title: '快照来源', render: (_, row) => definitions?.find(item => item.key === row.key)?.source || `result.metrics.${row.key}` },
       ]}
     />
   );

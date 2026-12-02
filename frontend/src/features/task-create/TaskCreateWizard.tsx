@@ -4,12 +4,13 @@ import { useQuery } from '@tanstack/react-query';
 import { getModelAssetDetail, getModelSchema } from '../../api/models';
 import type { ModelAsset } from '../../types/model';
 import { capabilityOrFallback } from '../demo/demoCapabilities';
-import { deriveHorizon, isRuntimeValueEmpty, managedTimeFields, objectValue, resolveTimeDimension, runtimeDimensionValues, runtimeFieldsFromContracts, runtimeTimeLabels, stripSystemTimeParameters, timeDimensionLabel, truncateRuntimeParametersForHorizon, validateRuntimeTimeDimension } from '../time-dimension';
+import { deriveHorizon, fixedTimeInputError, isRuntimeValueEmpty, managedTimeFields, objectValue, resolveTimeDimension, runtimeDimensionValues, runtimeFieldsFromContracts, runtimeTimeLabels, stripSystemTimeParameters, timeDimensionLabel, truncateRuntimeParametersForHorizon, validateRuntimeTimeDimension } from '../time-dimension';
 import { ParameterEditor, type ParameterChangeSource } from './components/ParameterEditor';
 import { RuntimeDataSummaryBar } from './components/RuntimeDataSummaryBar';
 import { RuntimeParameterGroupNav } from './components/RuntimeParameterGroupNav';
 import { RuntimeParameterFilters } from './components/RuntimeParameterFilters';
 import { RuntimeValidationDrawer } from './components/RuntimeValidationDrawer';
+import { calendarInputError } from '../time-dimension/calendarInput';
 import { HistoricalTaskParameterModal } from './components/HistoricalTaskParameterModal';
 import { buildTaskPayload } from './utils/buildTaskPayload';
 import { filterRuntimeFields, groupRuntimeFields, isRuntimeValueModified, requiredRuntimeValueError, runtimeFieldIssues, type RuntimeParameterFilter } from './utils/runtimeParameterGroups';
@@ -51,6 +52,7 @@ export function TaskCreateWizard({ open, models, initialModelId, initialScene, s
   const [step, setStep] = useState(0); const [modelId, setModelId] = useState(''); const [solver, setSolver] = useState('auto'); const [horizon, setHorizon] = useState<number>();
   const [parameters, setParameters] = useState<Record<string, unknown>>({}); const [defaultValues, setDefaultValues] = useState<Record<string, unknown>>({});
   const [changeSources, setChangeSources] = useState<Record<string, string>>({}); const [activeGroup, setActiveGroup] = useState(''); const [filter, setFilter] = useState<RuntimeParameterFilter>('all');
+  const [importError, setImportError] = useState('');
   const [advancedOpen, setAdvancedOpen] = useState(false); const [jsonText, setJsonText] = useState(''); const [dirty, setDirty] = useState(false);
   const [initializedModelId, setInitializedModelId] = useState(''); const [editorErrors, setEditorErrors] = useState<Record<string, string>>({}); const [submitError, setSubmitError] = useState('');
   const [submitLocked, setSubmitLocked] = useState(false); const [issuesOpen, setIssuesOpen] = useState(false); const [historyOpen, setHistoryOpen] = useState(false); const [highlightCode, setHighlightCode] = useState('');
@@ -77,12 +79,15 @@ export function TaskCreateWizard({ open, models, initialModelId, initialScene, s
   const issues = useMemo(() => runtimeFieldIssues(groups, parameters, editorErrors, timeErrors), [editorErrors, groups, parameters, timeErrors]);
   const validationErrors = useMemo(() => {
     const result: string[] = [];
+    if (importError) result.push(importError);
+    const calendarError = calendarInputError(parameters, effectiveHorizon, intervalMinutes);
+    if (calendarError) result.push(calendarError);
     if (contractLoading) result.push('模型运行参数契约正在加载，请稍候。');
     if (contractFailed) result.push('模型运行参数契约加载失败，当前无法确认输入参数和时间维度。请重新加载后再提交任务。');
     issues.forEach(issue => result.push(`${issue.name}（${issue.code}）：${issue.message}`));
     timeErrors.filter(error => !issues.some(issue => issue.message === error)).forEach(error => result.push(error));
     return [...new Set(result)];
-  }, [contractFailed, contractLoading, issues, timeErrors]);
+  }, [contractFailed, contractLoading, importError, issues, timeErrors, parameters, effectiveHorizon, intervalMinutes]);
   const currentGroup = groups.find(group => group.key === activeGroup) || groups[0];
   const displayedFields = useMemo(() => {
     const filtered = filterRuntimeFields(currentGroup?.fields || [], filter, parameters, defaultValues, fieldErrors);
@@ -94,7 +99,7 @@ export function TaskCreateWizard({ open, models, initialModelId, initialScene, s
   const reset = () => {
     pendingHorizonRef.current = undefined;
     setStep(0); setModelId(''); setSolver('auto'); setHorizon(undefined); setParameters({}); setDefaultValues({}); setChangeSources({}); setActiveGroup(''); setFilter('all');
-    setAdvancedOpen(false); setJsonText(''); setDirty(false); setInitializedModelId(''); setEditorErrors({}); setSubmitError(''); setSubmitLocked(false); setIssuesOpen(false); setHistoryOpen(false); setHighlightCode('');
+    setImportError(''); setAdvancedOpen(false); setJsonText(''); setDirty(false); setInitializedModelId(''); setEditorErrors({}); setSubmitError(''); setSubmitLocked(false); setIssuesOpen(false); setHistoryOpen(false); setHighlightCode('');
   };
   useEffect(() => { if (!open) reset(); }, [open]);
   useEffect(() => { if (open && initialModelId && !modelId) setModelId(initialModelId); }, [initialModelId, modelId, open]);
@@ -112,7 +117,7 @@ export function TaskCreateWizard({ open, models, initialModelId, initialScene, s
     if (issueHighlightTimerRef.current !== undefined) window.clearTimeout(issueHighlightTimerRef.current);
   }, []);
 
-  const applyModel = (nextId: string) => { setModelId(nextId); setStep(0); setParameters({}); setDefaultValues({}); setChangeSources({}); setHorizon(undefined); setSolver('auto'); setJsonText(''); setAdvancedOpen(false); setEditorErrors({}); setSubmitError(''); setInitializedModelId(''); setDirty(false); setActiveGroup(''); setFilter('all'); };
+  const applyModel = (nextId: string) => { setImportError(''); setModelId(nextId); setStep(0); setParameters({}); setDefaultValues({}); setChangeSources({}); setHorizon(undefined); setSolver('auto'); setJsonText(''); setAdvancedOpen(false); setEditorErrors({}); setSubmitError(''); setInitializedModelId(''); setDirty(false); setActiveGroup(''); setFilter('all'); };
   const selectModel = (nextId: string) => { if (!dirty || !modelId || nextId === modelId) return applyModel(nextId); modal.confirm({ title: '切换模型将清空当前已填写参数，是否继续？', okText: '继续切换', cancelText: '取消', onOk: () => applyModel(nextId) }); };
   const update = (code: string, value: unknown, source: ParameterChangeSource = 'manual') => { setDirty(true); setSubmitError(''); setParameters(current => ({ ...current, [code]: value })); setChangeSources(current => ({ ...current, [code]: source })); };
   const changeHorizon = (next?: number) => {
@@ -138,7 +143,20 @@ export function TaskCreateWizard({ open, models, initialModelId, initialScene, s
     }
     apply();
   };
-  const importJson = () => { try { const parsed = stripSystemTimeParameters(parseTaskRuntimeJson(jsonText), config); setParameters(current => ({ ...current, ...parsed })); setChangeSources(current => ({ ...current, ...Object.fromEntries(Object.keys(parsed).map(code => [code, 'json'])) })); setDirty(true); setSubmitError(''); message.success('参数已导入，系统时间字段已自动忽略'); } catch (error) { message.error(`导入失败：${String(error)}`); } };
+  const importJson = () => {
+    try {
+      const input = parseTaskRuntimeJson(jsonText);
+      const error = calendarInputError(input, effectiveHorizon, intervalMinutes) || fixedTimeInputError(config, input);
+      if (error) { setImportError(error); return; }
+      const parsed = stripSystemTimeParameters(input, config);
+      setParameters(current => ({ ...current, ...parsed }));
+      setChangeSources(current => ({ ...current, ...Object.fromEntries(Object.keys(parsed).map(code => [code, 'json'])) }));
+      setImportError(''); setDirty(true); setSubmitError('');
+      message.success('参数已导入，系统时间字段由模型提供');
+    } catch (error) {
+      setImportError(`导入失败：${String(error)}`);
+    }
+  };
   const navigateIssue = (issue: typeof issues[number]) => {
     setIssuesOpen(false); setActiveGroup(issue.groupKey); setFilter('all'); setHighlightCode(issue.code);
     if (issueNavigationTimerRef.current !== undefined) window.clearTimeout(issueNavigationTimerRef.current);
@@ -146,6 +164,8 @@ export function TaskCreateWizard({ open, models, initialModelId, initialScene, s
     issueNavigationTimerRef.current = window.setTimeout(() => { issueNavigationTimerRef.current = undefined; const node = document.getElementById(`runtime-field-${issue.code}`); node?.scrollIntoView({ behavior: 'smooth', block: 'center' }); (node?.querySelector('input, textarea, button') as HTMLElement | null)?.focus(); issueHighlightTimerRef.current = window.setTimeout(() => { issueHighlightTimerRef.current = undefined; setHighlightCode(''); }, 1800); }, 100);
   };
   const applyHistory = (task: SolveTask, incoming: Record<string, unknown>, mode: HistoryApplyMode) => {
+    const error = fixedTimeInputError(config, incoming);
+    if (error) { message.error(error); return; }
     const result = mergeHistoricalParameters({ current: parameters, incoming, fields: visibleFields, config, mode });
     setParameters(result.parameters); setChangeSources(current => ({ ...current, ...Object.fromEntries(result.applied.map(code => [code, 'history'])) })); setDirty(result.applied.length > 0 || dirty); setHistoryOpen(false);
     message.success(`已从任务 ${task.id} 载入 ${result.applied.length} 个参数${result.unknown.length ? `，忽略 ${result.unknown.length} 个未知参数` : ''}`);
@@ -155,7 +175,7 @@ export function TaskCreateWizard({ open, models, initialModelId, initialScene, s
   const submit = async () => { if (submitting || submitLocked || validationErrors.length || !contractUsable) return; setSubmitLocked(true); setSubmitError(''); try { await onSubmit(buildTaskPayload(taskDraft, config)); reset(); onClose(); } catch (error) { setSubmitError(`提交失败：${String(error)}`); setSubmitLocked(false); } };
   const close = () => { if (!submitting) { reset(); onClose(); } }; const retryContract = () => { schema.refetch(); detail.refetch(); };
 
-  return <Drawer className="task-create-drawer" title="创建求解任务" open={open} destroyOnHidden size="large" maskClosable={!submitting} closable={!submitting} onClose={close} footer={<div className="wizard-footer"><Button disabled={submitting} onClick={close}>取消</Button><span className="wizard-footer-spacer" />{step > 0 && <Button disabled={submitting} onClick={() => setStep(value => value - 1)}>上一步</Button>}{step < 2 ? <Button type="primary" disabled={contractLoading || contractFailed} onClick={next}>下一步</Button> : <Button type="primary" loading={submitting || submitLocked} disabled={validationErrors.length > 0 || !contractUsable || submitting || submitLocked} title={validationErrors.length ? '请先修正参数问题' : undefined} onClick={submit}>提交求解并打开详情</Button>}</div>}>
+  return <Drawer className="task-create-drawer" title="创建求解任务" open={open} destroyOnHidden size="large" maskClosable={!submitting} closable={!submitting} onClose={close} footer={<div className="wizard-footer"><Button disabled={submitting} onClick={close}>取消</Button><span className="wizard-footer-spacer" />{step > 0 && <Button disabled={submitting} onClick={() => setStep(value => value - 1)}>上一步</Button>}{step < 2 ? <Button type="primary" disabled={contractLoading || contractFailed || (step === 1 && Boolean(importError))} onClick={next}>下一步</Button> : <Button type="primary" loading={submitting || submitLocked} disabled={validationErrors.length > 0 || !contractUsable || submitting || submitLocked} title={validationErrors.length ? '请先修正参数问题' : undefined} onClick={submit}>提交求解并打开详情</Button>}</div>}>
     {modalContextHolder}<Steps current={step} size="small" items={[{ title: '选择模型' }, { title: '填写运行数据' }, { title: '检查并提交' }]} />
     {step === 0 && <div className="wizard-step"><Card title="选择可调用模型"><Select aria-label="选择模型" showSearch optionFilterProp="label" value={modelId || undefined} onChange={selectModel} placeholder="按名称选择已发布模型" style={{ width: '100%' }} options={models.filter(model => ['published', 'active', 'online', 'ready'].includes(String(model.status).toLowerCase()) || !model.status).map(model => ({ value: model.id, label: `${model.name} · ${model.version || '当前版本'}` }))} />{selected && <Descriptions className="section-gap" size="small" column={1} bordered items={[{ key: 'scene', label: '适用场景', children: selected.scene || '-' }, { key: 'problem', label: '问题类型', children: capability.problemType || selected.problem_type || '-' }, { key: 'time', label: '时间维度', children: contractUsable ? timeDimensionLabel(config, horizon) : contractLoading ? '正在读取契约' : '契约不可用' }, { key: 'solver', label: '默认求解器', children: defaultSolver }]} />}{contractFailed && <Alert className="section-gap" showIcon type="error" title="模型运行参数契约加载失败" description="当前无法确认输入参数和时间维度，请重新加载后再继续。" action={<Button onClick={retryContract}>重新加载契约</Button>} />}{contractPartial && <Alert className="section-gap" showIcon type="warning" title="部分契约接口不可用" description={`当前使用${detailUsable ? '模型详情' : '模型 Schema'}作为兼容契约来源，可继续创建任务。`} />}</Card></div>}
     {step === 1 && <div className="wizard-step runtime-data-workspace">
@@ -163,6 +183,14 @@ export function TaskCreateWizard({ open, models, initialModelId, initialScene, s
       <section className="runtime-setup-strip">
         <div>{config.policy === 'not_applicable' && <span>非时序模型</span>}{config.policy === 'fixed' && <span>固定调度周期：{config.default_horizon ?? '-'} 点</span>}{config.policy === 'data_derived' && <span>{effectiveHorizon ? `已从 ${config.derive_from || '主时间序列'} 推导 ${effectiveHorizon} 点` : `由 ${config.derive_from || '主时间序列'} 自动推导 horizon`}</span>}{config.policy === 'runtime_variable' && <><label>调度周期</label>{config.allowed_horizons.length ? <Select aria-label="调度周期" value={horizon} onChange={changeHorizon} options={config.allowed_horizons.map(value => ({ value, label: `${value} 点${config.interval_minutes_by_horizon[String(value)] ? ` · ${config.interval_minutes_by_horizon[String(value)]} 分钟` : ''}` }))} /> : <InputNumber aria-label="调度周期" value={horizon} min={config.min_horizon || 1} max={config.max_horizon} step={config.horizon_step || 1} onChange={value => changeHorizon(value ?? undefined)} />}</>}</div>
         <div><label>求解器</label><Select aria-label="求解器" value={solver} onChange={value => { setSolver(value); setDirty(true); }} options={solverOptions} /></div>
+        {intervalMinutes && <><label>业务日期 <Input type="date" aria-label="业务日期" value={String(parameters.delivery_date || '')} onChange={e => {
+          const date = e.target.value;
+          setParameters(current => {
+            const { delivery_date: _previous, timezone: _zone, interval_starts: _starts, ...rest } = current;
+            return date ? { ...rest, delivery_date: date, timezone: current.timezone || 'Asia/Shanghai' } : rest;
+          });
+          setDirty(true);
+        }} /></label>{Boolean(parameters.delivery_date) && <label>时区 <Input aria-label="业务时区" value={String(parameters.timezone || 'Asia/Shanghai')} onChange={e => update('timezone', e.target.value)} /></label>}</>}
         <Button onClick={() => setHistoryOpen(true)}>从历史任务载入</Button>
       </section>
       {timeErrors.filter(error => !issues.some(issue => issue.message === error)).map(error => <Alert className="runtime-time-error" key={error} type="warning" showIcon title={error} />)}
@@ -176,6 +204,7 @@ export function TaskCreateWizard({ open, models, initialModelId, initialScene, s
         </div>; })}</div>
         {!displayedFields.length && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={<span>当前筛选下没有字段 <Button type="link" onClick={() => setFilter('all')}>恢复“全部”</Button></span>} />}
       </section>
+      {importError && <Alert type="error" showIcon title={importError} action={<Button onClick={() => { setImportError(''); setJsonText(''); }}>放弃本次导入</Button>} />}
       <section className="runtime-advanced-input"><Button type="text" onClick={() => setAdvancedOpen(value => !value)}>{advancedOpen ? '收起高级 JSON 输入' : '展开高级 JSON 输入'}</Button>{advancedOpen && <div className="section-gap-tight"><Input.TextArea aria-label="高级参数 JSON" rows={5} value={jsonText} onChange={event => setJsonText(event.target.value)} placeholder='{"load_forecast":[100,120]}' /><Button className="section-gap-tight" onClick={importJson}>导入并合并</Button></div>}</section>
     </div>}
     {step === 2 && <div className="wizard-step"><Alert className={`task-create-validation-alert${validationErrors.length ? '' : ' compact-notice'}`} showIcon type={validationErrors.length ? 'warning' : 'success'} title={validationErrors.length ? `发现 ${validationErrors.length} 个待修正问题` : '参数检查通过，可以提交求解'} description={validationErrors.length ? validationErrors.join('；') : '模型默认值和手工填写值均已计入；系统时间字段由模型契约管理。'} />{submitError && <Alert className="section-gap" showIcon type="error" title={submitError} />}<Descriptions className="section-gap" bordered size="small" column={1} items={[{ key: 'model', label: '模型', children: selected?.name || modelId }, { key: 'time', label: '调度周期', children: timeDimensionLabel(config, effectiveHorizon) }, { key: 'solver', label: '求解器', children: solver }, { key: 'params', label: '有效业务参数', children: `${effectiveParameterCount} 项` }]} /><Card className="section-gap" size="small" title="提交内容预览"><pre className="payload-preview">{JSON.stringify(buildTaskPayload(taskDraft, config), null, 2)}</pre></Card></div>}

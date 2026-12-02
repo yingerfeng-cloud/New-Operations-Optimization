@@ -106,7 +106,7 @@ export function DashboardPage() {
   if (models.isError && tasks.isError) return <ErrorState title="工作台数据加载失败" description="当前无法获取模型和任务数据。" retry={() => { void models.refetch(); void tasks.refetch(); }} />;
 
   return <>
-    <PageHeader title="生产运筹工作台" description={`${PLATFORM_TAGLINE} 从业务场景和运行任务出发，优先处理运行中与异常任务。`} extra={<Space><Button onClick={() => nav('/scenarios')}>从业务场景开始</Button><Button type="primary" onClick={() => nav('/tasks?create=1')}>发起优化任务</Button></Space>} />
+    <PageHeader title="生产运筹工作台" description={`${PLATFORM_TAGLINE} 从业务场景和运行任务出发，优先处理运行中与异常任务。`} />
     <section className="dashboard-overview" aria-label="生产运行概况">
       <MetricGrid>
         <MetricCard title="运行中任务" value={tasks.isLoading ? '-' : running.length} description="排队、校验、建模与求解" tone="amber" onClick={() => nav('/tasks')} />
@@ -124,7 +124,7 @@ export function DashboardPage() {
         </div>
         <LazyEChart style={{ height: 272, minHeight: 272 }} option={trendOption} ariaLabel={`近 ${trendWindow} 天任务量与成功率趋势`} />
       </Card>
-      <Card className="dashboard-rail-card dashboard-tasks-card" title="最近任务" extra={<Button type="link" size="small" onClick={() => nav('/tasks')}>全部任务</Button>}>
+      <Card className="dashboard-rail-card dashboard-tasks-card" title="最近任务" extra={<div className="section-heading-actions"><Button type="link" size="small" onClick={() => nav('/tasks')}>全部任务</Button><Button type="primary" size="small" onClick={() => nav('/tasks?create=1')}>发起优化任务</Button></div>}>
         {rows.length ? <>
           <div className="dashboard-task-summary" aria-label="全部任务状态概览">
             <span>运行中 <b>{running.length}</b></span><span>异常 <b>{failed.length}</b></span><span>成功 <b>{success.length}</b></span>
@@ -142,7 +142,7 @@ export function DashboardPage() {
           ))}</div>
         </> : <Empty description="暂无任务数据" />}
       </Card>
-      <Card className="dashboard-chart-card dashboard-scene-card" title="业务场景结构" extra={<span className="dashboard-card-hint">按业务场景库统计</span>}>
+      <Card className="dashboard-chart-card dashboard-scene-card" title="业务场景结构" extra={<div className="page-hero-actions section-heading-actions"><span className="dashboard-card-hint">按业务场景库统计</span><Button size="small" onClick={() => nav('/scenarios')}>从业务场景开始</Button></div>}>
         {scenarioData.length ? <div className="dashboard-scene-layout">
           <LazyEChart style={{ height: 180, minHeight: 180 }} option={scenarioOption} ariaLabel="业务场景任务占比" />
           <div className="dashboard-scene-ranking">

@@ -1,5 +1,6 @@
 import { ContextNote } from '../../../components/ContextNote';
-import { Alert, Descriptions, Modal, Radio, Table } from 'antd';
+import { Alert, Descriptions, Modal, Radio } from 'antd';
+import { ResizableTable as Table } from '../../../components/ResizableTable';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { getTask, getTasks } from '../../../api/tasks';

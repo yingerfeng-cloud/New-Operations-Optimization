@@ -1,4 +1,5 @@
-import { Table } from 'antd';
+
+import { ResizableTable as Table } from '../ResizableTable';
 import type { TableProps } from 'antd';
 import { EmptyState } from '../EmptyState';
 

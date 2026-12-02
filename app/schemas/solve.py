@@ -138,7 +138,7 @@ class TaskRecord:
         keys = {str(item.get("math_param") or item.get("code") or item.get("key")) for item in semantic.get("parameters") or []}
         keys.update(self.request.parameters)
         keys.update(self.request.runtime_parameters)
-        keys.update({"horizon", "delta_t", "interval_minutes", "time_step_seconds"})
+        keys.update({"horizon", "delta_t", "interval_minutes", "time_step_seconds", "delivery_date", "timezone", "interval_starts", "time_axis"})
         context = payload.get("_result_context") or {}
         return TaskView(
             id=self.id,

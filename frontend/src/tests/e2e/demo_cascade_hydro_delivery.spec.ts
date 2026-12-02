@@ -3,7 +3,7 @@ import { mockApi } from './fixtures';
 
 test('P4 cascade hydro demo route exposes delivery entry points', async ({ page }) => {
   await mockApi(page);
-  await page.route('http://127.0.0.1:5178/api/solvers/status', async route => {
+  await page.route('**/api/solvers/status', async route => {
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ highs: { available: true }, ipopt: { available: false, message: 'Ipopt executable not found' } }) });
   });
 

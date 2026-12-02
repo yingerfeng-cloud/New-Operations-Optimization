@@ -43,6 +43,7 @@ export function useSectionNavigation({
 }) {
   const [active, setActive] = useState(items[0]?.key || '');
   const navigationTimerRef = useRef<number | undefined>(undefined);
+  const navigationSequenceRef = useRef(0);
   const navigationReleaseTimerRef = useRef<number | undefined>(undefined);
   const navigationLockRef = useRef(false);
   const activeRef = useRef(active);
@@ -58,6 +59,9 @@ export function useSectionNavigation({
   }, [onActiveChange]);
 
   useEffect(() => {
+    navigationSequenceRef.current += 1;
+    if (navigationTimerRef.current !== undefined) window.clearTimeout(navigationTimerRef.current);
+    navigationTimerRef.current = undefined;
     navigationLockRef.current = false;
     if (navigationReleaseTimerRef.current !== undefined) {
       window.clearTimeout(navigationReleaseTimerRef.current);
@@ -92,6 +96,7 @@ export function useSectionNavigation({
   }, [containerId, items, scrollContainer, updateActive]);
 
   useEffect(() => () => {
+    navigationSequenceRef.current += 1;
     if (navigationTimerRef.current !== undefined) window.clearTimeout(navigationTimerRef.current);
     if (navigationReleaseTimerRef.current !== undefined) window.clearTimeout(navigationReleaseTimerRef.current);
   }, []);
@@ -110,13 +115,33 @@ export function useSectionNavigation({
     }, 1000);
     activateSectionTarget(target);
     if (navigationTimerRef.current !== undefined) window.clearTimeout(navigationTimerRef.current);
+    const sequence = ++navigationSequenceRef.current;
     navigationTimerRef.current = window.setTimeout(() => {
       navigationTimerRef.current = undefined;
-      if (!scrollContainer) return target.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
-      const rootRect = scrollContainer.getBoundingClientRect();
-      const currentTarget = findTarget(document.getElementById(containerId), item) || target;
-      const targetRect = currentTarget.getBoundingClientRect();
-      scrollContainer.scrollTo({ top: Math.max(0, scrollContainer.scrollTop + targetRect.top - rootRect.top - 120), behavior: 'smooth' });
+      let scrolled = false;
+      const scrollToSection = () => {
+        if (scrolled || sequence !== navigationSequenceRef.current) return;
+        scrolled = true;
+        if (!scrollContainer) return target.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+        const rootRect = scrollContainer.getBoundingClientRect();
+        const currentTarget = findTarget(document.getElementById(containerId), item) || target;
+        const targetRect = currentTarget.getBoundingClientRect();
+        scrollContainer.scrollTo({ top: Math.max(0, scrollContainer.scrollTop + targetRect.top - rootRect.top - 120), behavior: 'smooth' });
+      };
+      // An expanding section can move later targets while the user switches
+      // chapters. Measure after finite layout animations have finished.
+      const container = document.getElementById(containerId);
+      const animations = container?.getAnimations?.({ subtree: true }).filter(animation =>
+        animation.playState === 'running' && animation.effect?.getComputedTiming().iterations !== Infinity,
+      ) || [];
+      if (!animations.length) return scrollToSection();
+      navigationTimerRef.current = window.setTimeout(scrollToSection, 450);
+      void Promise.allSettled(animations.map(animation => animation.finished)).then(() => {
+        if (sequence !== navigationSequenceRef.current) return;
+        if (navigationTimerRef.current !== undefined) window.clearTimeout(navigationTimerRef.current);
+        navigationTimerRef.current = undefined;
+        scrollToSection();
+      });
     }, 30);
   }, [containerId, items, scrollContainer, updateActive]);
 

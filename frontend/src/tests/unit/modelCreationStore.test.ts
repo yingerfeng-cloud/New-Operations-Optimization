@@ -75,7 +75,8 @@ test('infers MILP when integer variables exist and respects LP otherwise', () =>
     ...lpDraft,
     semantic: { ...lpDraft.semantic, variables: [{ code: 'on', variableType: 'binary' }] },
   })).toBe('MILP');
-  expect(inferModelProblemType({ ...lpDraft, components: [{ component_id: 'commitment', metadata: { problemType: 'MILP' } }] })).toBe('MILP');
+  expect(inferModelProblemType({ ...lpDraft, components: [{ component_id: 'commitment', metadata: { problemType: 'MILP' } }] })).toBe('LP');
+  expect(inferModelProblemType({ ...lpDraft, basic_info: { ...lpDraft.basic_info, builder_mode: 'component_based' }, components: [{ component_id: 'commitment', metadata: { problemType: 'MILP' } }] })).toBe('MILP');
   const componentLp = { ...lpDraft, basic_info: { ...lpDraft.basic_info, builder_mode: 'component_based' as const, model_code: 'cascade_hydro_dispatch' }, components: [{ component_id: 'balance' }] };
   expect(inferModelProblemType(componentLp)).toBe('LP');
   expect(inferModelProblemType({ ...componentLp, basic_info: { ...componentLp.basic_info, model_code: 'unit_commitment_day_ahead' } })).toBe('LP');

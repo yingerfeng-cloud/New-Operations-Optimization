@@ -1,5 +1,6 @@
 import { ContextNote } from '../../components/ContextNote';
-import { Table } from 'antd';
+
+import { ResizableTable as Table } from '../../components/ResizableTable';
 import type { ComponentDef, SchemaItem } from '../../types/component';
 
 type ParameterRow = SchemaItem & Record<string, unknown>;

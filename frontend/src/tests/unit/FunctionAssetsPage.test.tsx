@@ -91,11 +91,12 @@ vi.mock('antd', async () => {
       )),
     ),
   );
-  const Drawer = ({ open, title, children, onClose }: { open?: boolean; title?: React.ReactNode; children?: React.ReactNode; onClose?: () => void }) => (
+  const Drawer = ({ open, title, children, footer, onClose }: { open?: boolean; title?: React.ReactNode; children?: React.ReactNode; footer?: React.ReactNode; onClose?: () => void }) => (
     open ? React.createElement('section', { className: 'ant-drawer', role: 'dialog' },
       React.createElement('button', { type: 'button', 'aria-label': 'Close', onClick: onClose }, 'Close'),
       React.createElement('h2', {}, title),
       children,
+      React.createElement('footer', { className: 'ant-drawer-footer' }, footer),
     ) : null
   );
   const Select = ({ options = [], value, defaultValue, onChange, disabled, allowClear: _allowClear, showSearch: _showSearch, ...props }: {

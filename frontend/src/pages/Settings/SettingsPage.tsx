@@ -1,5 +1,6 @@
 import { ContextNote } from '../../components/ContextNote';
-import { Alert, Button, Card, Col, Descriptions, Form, Input, InputNumber, Row, Select, Space, Switch, Table, Tag, Typography, message } from 'antd';
+import { Alert, Button, Card, Col, Descriptions, Form, Input, InputNumber, Row, Select, Space, Switch, Tag, Typography, message } from 'antd';
+import { ResizableTable as Table } from '../../components/ResizableTable';
 import { DeleteOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -66,13 +67,13 @@ function HealthItem({ title, status, desc }: { title: string; status: HealthStat
   );
 }
 
-function StatusOverview({ endpointStatus, endpointDesc, apiBase, solverStatus, solverDesc, backendOk }: {
+function StatusOverview({ endpointStatus, endpointDesc, apiBase, solverStatus, solverDesc, backendFailed }: {
   endpointStatus: (key: string) => HealthStatus;
   endpointDesc: (key: string, fallback: string) => string;
   apiBase: string;
   solverStatus: HealthStatus;
   solverDesc: string;
-  backendOk: boolean;
+  backendFailed: boolean;
 }) {
   const tagColor = (status: HealthStatus) => status === 'ok' ? 'green' : status === 'warn' ? 'orange' : status === 'checking' ? 'blue' : 'red';
   const statusText = (status: HealthStatus) => status === 'ok' ? '正常' : status === 'warn' ? '待确认' : status === 'checking' ? '检查中' : '异常';
@@ -114,7 +115,7 @@ function StatusOverview({ endpointStatus, endpointDesc, apiBase, solverStatus, s
           ]}
         />
       </Card>
-      {!backendOk && <Alert className="section-gap" type="warning" showIcon title="系统状态未能全部确认" description="健康状态来自后端接口探测，请确认 FastAPI 已启动。" />}
+      {backendFailed && <Alert className="section-gap" type="warning" showIcon title="系统状态未能全部确认" description="健康状态来自后端接口探测，请确认 FastAPI 已启动。" />}
     </Space>
   );
 }
@@ -309,7 +310,7 @@ export function SettingsPage({ variant = 'settings' }: SettingsPageProps) {
   const apiBase = import.meta.env.VITE_API_BASE_URL || window.location.origin;
   const isRuntime = variant === 'runtime';
   const [activeSection, setActiveSection] = useState<SettingsSection>('overview');
-  const { data, isFetching } = useQuery({
+  const { data, isFetching, isError } = useQuery({
     queryKey: ['system-health-probes'],
     queryFn: async () => {
       const entries = await Promise.all(endpointDefs.map(async def => ({ ...def, ...(await checkEndpoint(def.endpoint)) })));
@@ -317,12 +318,14 @@ export function SettingsPage({ variant = 'settings' }: SettingsPageProps) {
       return { entries, health };
     },
     retry: false,
+    staleTime: 30000,
     refetchInterval: import.meta.env.MODE === 'test' ? false : 30000,
   });
   const { data: solverData, isFetching: solverFetching } = useQuery({
     queryKey: ['solver-status'],
     queryFn: getSolverStatus,
     retry: false,
+    staleTime: 30000,
     refetchInterval: import.meta.env.MODE === 'test' ? false : 30000,
   });
   const systemConfig = useQuery({
@@ -338,7 +341,7 @@ export function SettingsPage({ variant = 'settings' }: SettingsPageProps) {
     retry: false,
   });
   const endpointStatus = (key: string): HealthStatus => {
-    if (!data) return isFetching ? 'checking' : 'warn';
+    if (!data) return isError ? 'error' : isFetching ? 'checking' : 'warn';
     return data.entries.find(item => item.key === key)?.ok ? 'ok' : 'error';
   };
   const endpointDesc = (key: string, fallback: string) => {
@@ -356,19 +359,19 @@ export function SettingsPage({ variant = 'settings' }: SettingsPageProps) {
   const solverDesc = solverData
     ? `HiGHS ${solverData.highs?.available ? '可用' : '不可用'} / Ipopt ${solverData.ipopt?.available ? '可用' : '不可用'}`
     : '等待 /api/solvers/status 返回求解器状态';
-  const backendOk = endpointStatus('backend') === 'ok';
+  const backendFailed = endpointStatus('backend') === 'error';
 
   if (isRuntime) {
     return (
       <>
-        <PageHeader title="求解运行环境" description="查看求解器、后端 API、运行入口和 React 前端托管状态。" status={<Space size={6}><Tag color="blue">HiGHS</Tag><Tag color={solverData?.ipopt?.available ? 'green' : solverData ? 'orange' : 'blue'}>Ipopt {solverData ? (solverData.ipopt?.available ? '可用' : '不可用') : '检查中'}</Tag>{solverData?.ipopt?.available === false && <span className="ipopt-status-detail" title={solverData.ipopt.message || undefined}>{solverData.ipopt.message || 'NLP 求解不可用，LP/MILP 仍走 HiGHS。'}</span>}</Space>} />
+        <PageHeader title="求解运行环境" description="查看求解器、后端 API、运行入口和 React 前端托管状态。" />
         <MetricGrid>
           <HealthItem title="后端 API" status={endpointStatus('backend')} desc={endpointDesc('backend', apiBase)} />
           <HealthItem title="求解器" status={solverStatus} desc={solverDesc} />
           <HealthItem title="任务服务" status={endpointStatus('tasks')} desc={endpointDesc('tasks', '/api/tasks')} />
           <MetricCard title="前端入口" value="Vite" description="React 开发入口 / 生产构建目录" tone="neutral" />
         </MetricGrid>
-        {!backendOk && <Alert className="section-gap" type="warning" showIcon title="后端接口当前不可用" description="求解运行环境状态来自真实接口探测，请确认 FastAPI 已启动。" />}
+        {backendFailed && <Alert className="section-gap" type="warning" showIcon title="后端接口当前不可用" description="求解运行环境状态来自真实接口探测，请确认 FastAPI 已启动。" />}
         <Card className="content-card section-gap" title="求解器运行参数">
           <Descriptions column={2} bordered>
             <Descriptions.Item label="默认求解器">{data?.health?.solver || 'HiGHS'}</Descriptions.Item>
@@ -376,11 +379,12 @@ export function SettingsPage({ variant = 'settings' }: SettingsPageProps) {
             <Descriptions.Item label="线性规划">LP / MILP</Descriptions.Item>
             <Descriptions.Item label="未开放能力">原生 QP / MIQP、生产 MINLP（识别与 PWL 转换不等于原生支持）</Descriptions.Item>
             <Descriptions.Item label="运行状态">{solverStatus === 'ok' ? '可用' : solverStatus === 'checking' ? '检查中' : '不可用或待确认'}</Descriptions.Item>
-            <Descriptions.Item label="HiGHS 状态">{solverData?.highs?.available ? '可用' : '不可用'}</Descriptions.Item>
+            <Descriptions.Item label="HiGHS 状态">{!solverData ? '检查中' : solverData.highs?.available ? '可用' : '不可用'}</Descriptions.Item>
             <Descriptions.Item label="HiGHS 版本">{solverData?.highs?.version || '-'}</Descriptions.Item>
-            <Descriptions.Item label="Ipopt 状态">{solverData?.ipopt?.available ? '可用' : '不可用'}</Descriptions.Item>
+            <Descriptions.Item label="Ipopt 状态">{!solverData ? '检查中' : solverData.ipopt?.available ? '可用' : '不可用'}</Descriptions.Item>
             <Descriptions.Item label="Ipopt 路径">{solverData?.ipopt?.path || '-'}</Descriptions.Item>
             <Descriptions.Item label="Ipopt 版本">{solverData?.ipopt?.version || '-'}</Descriptions.Item>
+            {solverData?.ipopt?.available === false && <Descriptions.Item label="Ipopt 诊断" span={2}>{solverData.ipopt.message || 'NLP 求解不可用，LP/MILP 仍走 HiGHS。'}</Descriptions.Item>}
             <Descriptions.Item label="NLP 文档">docs/nlp-solver.md</Descriptions.Item>
           </Descriptions>
         </Card>
@@ -402,7 +406,6 @@ export function SettingsPage({ variant = 'settings' }: SettingsPageProps) {
       <PageHeader
         title="系统配置"
         description="维护平台字典、大模型 Provider、运行入口和服务连通性。"
-        status={<Tag color={backendOk ? 'green' : 'orange'}>{backendOk ? '在线' : '待确认'}</Tag>}
       />
       <div className="settings-workbench">
         <nav className="settings-subnav" aria-label="系统配置二级菜单">
@@ -414,7 +417,7 @@ export function SettingsPage({ variant = 'settings' }: SettingsPageProps) {
           ))}
         </nav>
         <section className="settings-panel">
-          {activeSection === 'overview' && <StatusOverview endpointStatus={endpointStatus} endpointDesc={endpointDesc} apiBase={apiBase} solverStatus={solverStatus} solverDesc={solverDesc} backendOk={backendOk} />}
+          {activeSection === 'overview' && <StatusOverview endpointStatus={endpointStatus} endpointDesc={endpointDesc} apiBase={apiBase} solverStatus={solverStatus} solverDesc={solverDesc} backendFailed={backendFailed} />}
           {activeSection === 'dictionaries' && <DictionaryConfigPanel dictionaries={systemConfig.data?.dictionaries} loading={systemConfig.isLoading} />}
           {activeSection === 'llm' && <LlmConfigPanel config={llmConfig.data} />}
           {activeSection === 'runtime' && <RuntimeConfigPanel apiBase={apiBase} solverDesc={solverDesc} solverData={solverData} />}
