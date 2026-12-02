@@ -111,7 +111,7 @@ async function main() {
       if (formal.mip_gap > 0) {
         const displayedGap = formal.metrics.gap;
         assert.ok(Math.abs(parseFloat(displayedGap) / (100 * formal.mip_gap) - 1) < 0.001);
-        await expect(detail.getByText(displayedGap, {exact: true})).toBeVisible();
+        await expect(detail.getByRole("cell", {name: displayedGap, exact: true})).toBeVisible();
       }
     }
     await screenshot("04-result");
