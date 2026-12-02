@@ -41,6 +41,16 @@ class HiGHSAdapter:
         solver = pyo.SolverFactory("appsi_highs")
         if not self.available():
             raise RuntimeError("Pyomo appsi_highs solver is not available. Ensure pyomo and highspy are installed.")
+        import highspy
+
+        reset_scheduler = getattr(highspy.Highs, "resetGlobalScheduler", None)
+        if reset_scheduler is None:
+            raise RuntimeError("切换 HiGHS 求解线程数需要 highspy >= 1.8，请按 requirements.txt 更新。")
+        # HiGHS reuses a process-wide scheduler even across new solver objects.
+        # Reset and wait inside solver_execution_lock so the next solve uses
+        # its own thread count, including the solver default when unspecified.
+        reset_scheduler(True)
+
         solver.options["time_limit"] = float(time_limit_seconds)
         solver.options["mip_rel_gap"] = float(mip_gap)
         if threads:

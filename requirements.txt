@@ -1,4 +1,4 @@
-highspy>=1.7
+highspy>=1.8
 pyomo>=6.10
 fastapi>=0.110
 uvicorn>=0.27
