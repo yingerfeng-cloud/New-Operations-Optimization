@@ -12,6 +12,7 @@ from app.model_components.compute_power_components import (
     COMPUTE_POWER_VARIABLES,
 )
 from app.model_components.registry import list_component_catalog
+from app.services.time_dimension_service import fixed_time_contract
 
 
 TEMPLATE_DISPLAY_NAMES = {
@@ -209,7 +210,7 @@ def apply_time_dimension_metadata(template: dict[str, Any]) -> dict[str, Any]:
             "state_time_set": "time_volume" if has_state_time else None,
             "editable": False,
         }
-    metadata = {"schema_version": 1, **metadata, **explicit_metadata}
+    metadata = fixed_time_contract({"schema_version": 1, **metadata, **explicit_metadata}, template)
     template.setdefault("ui_metadata", {})["time_dimension"] = metadata
     if template.get("component_spec"):
         template["component_spec"].setdefault("ui_metadata", {})["time_dimension"] = deepcopy(metadata)

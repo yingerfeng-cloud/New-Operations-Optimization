@@ -83,7 +83,7 @@ class PowerTemplateBuilder:
         m.charge_power_bounds = pyo.Constraint(m.S, m.T, rule=lambda model, s, t: model.storage_charge[s, t] <= charge_max[s] * model.charge_status[s, t])
         m.discharge_power_bounds = pyo.Constraint(m.S, m.T, rule=lambda model, s, t: model.storage_discharge[s, t] <= discharge_max[s] * model.discharge_status[s, t])
         m.objective = pyo.Objective(expr=sum(price[times[t]] * (m.storage_discharge[s, t] - m.storage_charge[s, t]) * delta_t for s in m.S for t in m.T), sense=pyo.maximize)
-        return m, {"model_code": "storage_dispatch", "storage": storage, "times": times, "price": price, "capacity": capacity, "initial_soc": initial_soc, "delta_t": delta_t}
+        return m, {"model_code": "storage_dispatch", "storage": storage, "times": times, "price": price, "capacity": capacity, "soc_min": soc_min, "initial_soc": initial_soc, "delta_t": delta_t}
 
     def _renewable_storage_dispatch(self, data: dict[str, Any]) -> tuple[Any, dict[str, Any]]:
         import pyomo.environ as pyo

@@ -1,4 +1,5 @@
-import { Alert, Button, Card, Input, Modal, Popover, Progress, Select, Space, Table, Tag, Tooltip, Typography, message } from 'antd';
+import { Alert, Button, Card, Input, Modal, Popover, Progress, Select, Space, Tag, Tooltip, Typography, message } from 'antd';
+import { ResizableTable as Table } from '../../components/ResizableTable';
 import { CheckCircleOutlined, WarningOutlined } from '@ant-design/icons';
 import { useMemo, useState } from 'react';
 import type { FormulaDef, FormulaVersionSnapshot } from '../../types/formula';
@@ -152,7 +153,7 @@ export function FormulaManagementPanel({
   const diffRows = diffFormula ? versionRows(diffSnapshot, formulaSnapshot(diffFormula)) : [];
   return (
     <Card
-      className="section-gap"
+      className="section-gap formula-management-panel"
       title="公式管理工作台"
       extra={(
         <Popover title="依赖分析" content={dependencyDetails} trigger="click">
@@ -184,21 +185,24 @@ export function FormulaManagementPanel({
       </Space>
       {compiling && <Progress percent={progress} size="small" />}
       <Table
+        className="formula-management-table"
+        tableLayout="fixed"
+        scroll={{ x: 900 }}
         size="small"
         pagination={{ pageSize: 20, showSizeChanger: false }}
         rowKey="formula_id"
         dataSource={filtered}
         columns={[
-          { title: '名称', render: (_, row) => <div><Typography.Text strong>{row.name}</Typography.Text><div><Tag>{row.business_group || '未分组'}</Tag></div></div> },
-          { title: '类型', width: 90, render: (_, row) => row.kind === 'objective' ? '目标' : '约束' },
+          { title: '名称', width: 180, render: (_, row) => <div><Typography.Text strong>{row.name}</Typography.Text><div><Tag>{row.business_group || '未分组'}</Tag></div></div> },
+          { title: '类型', width: 70, render: (_, row) => row.kind === 'objective' ? '目标' : '约束' },
           { title: '参与状态', width: 100, render: (_, row) => <Tag color={row.solve_participation === 'disabled' ? 'default' : row.solve_participation === 'preview_only' ? 'blue' : 'green'}>{row.solve_participation || 'solve_active'}</Tag> },
           { title: '编译状态', width: 110, render: (_, row) => {
             const diagnostic = row.compile_error || row.diagnostics?.filter(item => item.severity === 'error').map(item => item.message).join('；');
             const tag = <Tag color={row.compile_status === 'compile_valid' || row.compile_status === 'ready' ? 'green' : row.compile_status === 'compile_failed' || row.compile_status === 'error' ? 'red' : 'orange'}>{row.compile_status}</Tag>;
             return diagnostic ? <Tooltip title={diagnostic}>{tag}</Tooltip> : tag;
           } },
-          { title: '表达式', ellipsis: true, render: (_, row) => <Typography.Text code>{row.dsl_formula || '—'}</Typography.Text> },
-          { title: '操作', width: 330, render: (_, row) => <Space wrap size={4}>
+          { title: '表达式', render: (_, row) => <code className="formula-management-expression">{row.dsl_formula || '—'}</code> },
+          { title: '操作', width: 170, render: (_, row) => <Space wrap size={4}>
             <Button size="small" onClick={() => onEdit(row)}>编辑</Button>
             <Button size="small" onClick={() => duplicate(row)}>复制</Button>
             <Button size="small" onClick={() => toggle(row)}>{row.solve_participation === 'disabled' ? '启用' : '停用'}</Button>

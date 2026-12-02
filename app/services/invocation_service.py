@@ -21,7 +21,7 @@ from app.agent.schema_parameter_analyzer import schema_parameter_analyzer
 from app.variable_contract import normalize_variables
 from app.model_dimensions import extract_dimensions
 from app.parameter_input_contract import parameter_input_contract
-from app.services.time_dimension_service import resolve_time_dimension_config
+from app.services.time_dimension_service import model_time_metadata, resolve_time_dimension_config
 
 
 class InvocationService:
@@ -38,7 +38,7 @@ class InvocationService:
             "model_problem_type": model.model_problem_type,
             "required_solver_capabilities": model.required_solver_capabilities,
             "component_schema": model.component_schema or model.semantic_spec.get("component_schema", {}),
-            "ui_metadata": model.ui_metadata or model.semantic_spec.get("ui_metadata", {}),
+            "ui_metadata": model_time_metadata(model),
             "input_schema": self.input_schema(model.semantic_spec),
             "output_schema": self.output_schema(model.semantic_spec),
             "semantic_spec": model.semantic_spec,

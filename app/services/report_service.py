@@ -21,10 +21,20 @@ class ReportService:
     def export(self, req: ReportExportRequest) -> dict[str, Any]:
         report_dir = Path.cwd() / "reports"
         report_dir.mkdir(exist_ok=True)
-        suffix = "doc" if req.format == "word" else "html"
-        path = report_dir / f"optimization_report_{req.scenario}_{uuid.uuid4().hex[:8]}.{suffix}"
-        content = self._html(req)
-        path.write_text(content, encoding="utf-8")
+        suffix = "docx" if req.format == "word" else "html"
+        path = report_dir / f"optimization_report_{uuid.uuid4().hex}.{suffix}"
+        if req.format == "word":
+            from docx import Document
+            doc = Document()
+            doc.add_paragraph("电力优化演示报告", "Title")
+            doc.add_paragraph(req.scenario)
+            for title, content in (("输入参数", req.forecast_inputs), ("求解结果", req.solve_result),
+                                   ("业务说明", req.business_summary), ("风险提示", req.warnings)):
+                doc.add_heading(title, 1)
+                doc.add_paragraph(content if isinstance(content, str) else _json(content))
+            doc.save(path)
+        else:
+            path.write_text(self._html(req), encoding="utf-8")
         return {
             "status": "SUCCESS",
             "format": req.format,

@@ -1,6 +1,8 @@
 name: Nightly Stability
 
 on:
+  push:
+    branches: ['codex/production-acceptance-*']
   schedule:
     - cron: '20 18 * * *'
   workflow_dispatch:
@@ -20,7 +22,7 @@ env:
 jobs:
   frontend-stability:
     name: Frontend Unit x3
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -42,13 +44,13 @@ jobs:
 
   backend-stability:
     name: Backend Non-slow x3
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.13.5'
+          python-version: '3.12'
           cache: pip
       - run: pip install -r requirements.txt
       - uses: actions/setup-node@v4
@@ -60,6 +62,8 @@ jobs:
         working-directory: frontend
       - run: npm run build
         working-directory: frontend
+      - name: Install the release Ipopt solver
+        run: bash scripts/ci_ipopt.sh
       - name: Default non-slow lifecycle (3 consecutive runs)
         shell: bash
         run: |
@@ -79,13 +83,13 @@ jobs:
 
   backend-slow:
     name: Backend Slow
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.13.5'
+          python-version: '3.12'
           cache: pip
       - run: pip install -r requirements.txt
       - uses: actions/setup-node@v4
@@ -97,6 +101,8 @@ jobs:
         working-directory: frontend
       - run: npm run build
         working-directory: frontend
+      - name: Install the release Ipopt solver
+        run: bash scripts/ci_ipopt.sh
       - run: python -m pytest -q -m slow --junitxml=reports/pytest-slow.xml
 
       - name: Upload pytest failure reports
@@ -109,7 +115,7 @@ jobs:
           retention-days: 14
   real-e2e:
     name: Controlled Real E2E
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
       AGENT_ALLOW_IN_PROCESS_PLATFORM_FALLBACK: 'true'
@@ -123,7 +129,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.13.5'
+          python-version: '3.12'
           cache: pip
       - run: pip install -r requirements.txt
       - run: npm ci

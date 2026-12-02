@@ -1,0 +1,88 @@
+{
+  "base": "http://127.0.0.1:18000",
+  "checks": [
+    {
+      "width": 1920,
+      "referenceResize": {
+        "before": 220,
+        "dragged": 300,
+        "keyboard": 284
+      }
+    },
+    {
+      "width": 1920,
+      "summaryGap": 16,
+      "footerGap": 0,
+      "footerBottom": 900,
+      "labelsWrap": false,
+      "descriptionGap": 16,
+      "contentBottom": 812.703125,
+      "footerTop": 837,
+      "border": "0px"
+    },
+    {
+      "width": 1280,
+      "referenceResize": {
+        "before": 220,
+        "dragged": 300,
+        "keyboard": 284
+      }
+    },
+    {
+      "width": 1280,
+      "summaryGap": 16,
+      "footerGap": 0,
+      "footerBottom": 900,
+      "labelsWrap": false,
+      "descriptionGap": 16,
+      "contentBottom": 812.703125,
+      "footerTop": 837,
+      "border": "0px"
+    },
+    {
+      "width": 768,
+      "referenceResize": {
+        "before": 220,
+        "dragged": 300,
+        "keyboard": 284
+      }
+    },
+    {
+      "width": 768,
+      "summaryGap": 16,
+      "footerGap": 0,
+      "footerBottom": 900,
+      "labelsWrap": false,
+      "descriptionGap": 16,
+      "contentBottom": 812.703125,
+      "footerTop": 837,
+      "border": "0px"
+    },
+    {
+      "route": "/components",
+      "resized": {
+        "before": 306.921875,
+        "dragged": 371,
+        "keyboard": 355
+      }
+    },
+    {
+      "route": "/models",
+      "resized": {
+        "before": 400.484375,
+        "dragged": 464,
+        "keyboard": 448
+      }
+    },
+    {
+      "route": "/tasks",
+      "resized": {
+        "before": 215.46875,
+        "dragged": 279,
+        "keyboard": 263
+      }
+    }
+  ],
+  "errors": [],
+  "writes": []
+}

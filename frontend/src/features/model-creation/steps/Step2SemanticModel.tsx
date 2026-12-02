@@ -1,4 +1,5 @@
-import { Alert, Button, Card, Collapse, Drawer, Empty, Form, Input, InputNumber, Popconfirm, Select, Space, Switch, Table, Tabs, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Collapse, Drawer, Empty, Form, Input, InputNumber, Popconfirm, Select, Space, Switch, Tabs, Tag, Typography } from 'antd';
+import { ResizableTable as Table } from '../../../components/ResizableTable';
 import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
 import type { ModelDraft } from '../stores/modelCreationStore';

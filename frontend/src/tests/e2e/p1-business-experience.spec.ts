@@ -16,7 +16,7 @@ test('platform business and expert views persist without redirecting the current
 
 test('dashboard prioritizes tasks, exceptions, recent work, and real solver status', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByText('生产运筹工作台')).toBeVisible();
+  await expect(page.getByRole('heading', { name: '首页' })).toBeVisible();
   await expect(page.getByText('运行中任务')).toBeVisible();
   await expect(page.getByText('最近任务')).toBeVisible();
   await expect(page.getByText('求解能力摘要')).toBeVisible();

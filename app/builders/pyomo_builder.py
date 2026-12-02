@@ -9,6 +9,16 @@ from app.builders.power_template_builder import PowerTemplateBuilder
 from app.builders.unit_commitment_builder import build_unit_commitment_model
 
 
+def build_native_template(model_code: str | None, template: dict, parameters: dict) -> tuple[Any, dict] | None:
+    if model_code == "nonlinear_hydro_power_demo":
+        return NonlinearHydroPowerDemoBuilder().build(template, parameters)
+    if model_code == "unit_commitment_day_ahead":
+        return build_unit_commitment_model(parameters)
+    if model_code in {"economic_dispatch", "storage_dispatch", "renewable_storage_dispatch", "chp_dispatch"}:
+        return PowerTemplateBuilder().build(model_code, parameters)
+    return None
+
+
 class PyomoModelBuilder:
     def build(self, model_template: dict[str, Any], runtime_parameters: dict[str, Any]) -> tuple[Any, dict[str, Any]]:
         model_code = model_template.get("model_code") or model_template.get("code") or runtime_parameters.get("model_code")
@@ -26,15 +36,12 @@ class PyomoModelBuilder:
             if not spec:
                 raise RuntimeError("generic_linear model is missing its compiled generic_spec")
             return GenericLinearBuilder().build(spec)
-        if model_code == "nonlinear_hydro_power_demo":
-            return NonlinearHydroPowerDemoBuilder().build(model_template, runtime_parameters)
-        if build_mode == "component_based":
+        if build_mode == "component_based" and model_code != "nonlinear_hydro_power_demo":
             component_spec = model_template.get("component_spec") or runtime_parameters.get("component_spec") or model_template
             return ComponentModelBuilder().build(component_spec, runtime_parameters)
-        if model_code == "unit_commitment_day_ahead":
-            return build_unit_commitment_model(runtime_parameters)
-        if model_code in {"economic_dispatch", "storage_dispatch", "renewable_storage_dispatch", "chp_dispatch"}:
-            return PowerTemplateBuilder().build(str(model_code), runtime_parameters)
+        native = build_native_template(model_code, model_template, runtime_parameters)
+        if native is not None:
+            return native
         if runtime_parameters.get("generic_spec"):
             return GenericLinearBuilder().build(runtime_parameters["generic_spec"])
         raise RuntimeError(f"Unsupported model template for Pyomo build: {model_code}")

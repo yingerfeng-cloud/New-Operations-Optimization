@@ -1,0 +1,881 @@
+[
+  {
+    "id": "linear_parameter_division_and_addition",
+    "expected": "LP",
+    "variables": [
+      {
+        "code": "x",
+        "name": "x",
+        "domain": "Reals"
+      },
+      {
+        "code": "y",
+        "name": "y",
+        "domain": "Reals"
+      }
+    ],
+    "formulas": [
+      {
+        "kind": "objective",
+        "dsl_formula": "x / efficiency + y"
+      }
+    ]
+  },
+  {
+    "id": "linear_parameter_functions_and_powers",
+    "expected": "LP",
+    "variables": [
+      {
+        "code": "x",
+        "name": "x",
+        "domain": "Reals"
+      },
+      {
+        "code": "y",
+        "name": "y",
+        "domain": "Reals"
+      }
+    ],
+    "formulas": [
+      {
+        "kind": "objective",
+        "dsl_formula": "sqrt(limit) + eta^2 * x"
+      }
+    ]
+  },
+  {
+    "id": "zero_and_first_powers_are_linear",
+    "expected": "LP",
+    "variables": [
+      {
+        "code": "x",
+        "name": "x",
+        "domain": "Reals"
+      },
+      {
+        "code": "y",
+        "name": "y",
+        "domain": "Reals"
+      }
+    ],
+    "formulas": [
+      {
+        "kind": "objective",
+        "dsl_formula": "x^0 + y**1"
+      }
+    ]
+  },
+  {
+    "id": "indexed_parameter_square_is_coefficient",
+    "expected": "LP",
+    "variables": [
+      {
+        "code": "x",
+        "name": "x",
+        "domain": "Reals"
+      },
+      {
+        "code": "y",
+        "name": "y",
+        "domain": "Reals"
+      }
+    ],
+    "formulas": [
+      {
+        "kind": "objective",
+        "dsl_formula": "sum(price[t]^2 * x[t] for t in time)"
+      }
+    ]
+  },
+  {
+    "id": "quadratic_square_objective",
+    "expected": "QP",
+    "variables": [
+      {
+        "code": "x",
+        "name": "x",
+        "domain": "Reals"
+      },
+      {
+        "code": "y",
+        "name": "y",
+        "domain": "Reals"
+      }
+    ],
+    "formulas": [
+      {
+        "kind": "objective",
+        "dsl_formula": "x^2"
+      }
+    ]
+  },
+  {
+    "id": "quadratic_variable_product_objective",
+    "expected": "QP",
+    "variables": [
+      {
+        "code": "x",
+        "name": "x",
+        "domain": "Reals"
+      },
+      {
+        "code": "y",
+        "name": "y",
+        "domain": "Reals"
+      }
+    ],
+    "formulas": [
+      {
+        "kind": "objective",
+        "dsl_formula": "x * y"
+      }
+    ]
+  },
+  {
+    "id": "quadratic_parenthesized_objective",
+    "expected": "QP",
+    "variables": [
+      {
+        "code": "x",
+        "name": "x",
+        "domain": "Reals"
+      },
+      {
+        "code": "y",
+        "name": "y",
+        "domain": "Reals"
+      }
+    ],
+    "formulas": [
+      {
+        "kind": "objective",
+        "dsl_formula": "(x+y)^2"
+      }
+    ]
+  },
+  {
+    "id": "quadratic_sum_objective",
+    "expected": "QP",
+    "variables": [
+      {
+        "code": "x",
+        "name": "x",
+        "domain": "Reals"
+      },
+      {
+        "code": "y",
+        "name": "y",
+        "domain": "Reals"
+      }
+    ],
+    "formulas": [
+      {
+        "kind": "objective",
+        "dsl_formula": "sum(x[t]^2 for t in time)"
+      }
+    ]
+  },
+  {
+    "id": "quadratic_constraint_is_nlp",
+    "expected": "NLP",
+    "variables": [
+      {
+        "code": "x",
+        "name": "x",
+        "domain": "Reals"
+      },
+      {
+        "code": "y",
+        "name": "y",
+        "domain": "Reals"
+      }
+    ],
+    "formulas": [
+      {
+        "kind": "constraint",
+        "dsl_formula": "x^2 <= 1"
+      }
+    ]
+  },
+  {
+    "id": "bilinear_constraint_is_nlp",
+    "expected": "NLP",
+    "variables": [
+      {
+        "code": "x",
+        "name": "x",
+        "domain": "Reals"
+      },
+      {
+        "code": "y",
+        "name": "y",
+        "domain": "Reals"
+      }
+    ],
+    "formulas": [
+      {
+        "kind": "constraint",
+        "dsl_formula": "x*y <= 1"
+      }
+    ]
+  },
+  {
+    "id": "variable_denominator_is_nlp",
+    "expected": "NLP",
+    "variables": [
+      {
+        "code": "x",
+        "name": "x",
+        "domain": "Reals"
+      },
+      {
+        "code": "y",
+        "name": "y",
+        "domain": "Reals"
+      }
+    ],
+    "formulas": [
+      {
+        "kind": "objective",
+        "dsl_formula": "x / (efficiency + y)"
+      }
+    ]
+  },
+  {
+    "id": "fractional_power_is_nlp",
+    "expected": "NLP",
+    "variables": [
+      {
+        "code": "x",
+        "name": "x",
+        "domain": "Reals"
+      },
+      {
+        "code": "y",
+        "name": "y",
+        "domain": "Reals"
+      }
+    ],
+    "formulas": [
+      {
+        "kind": "objective",
+        "dsl_formula": "x^0.5"
+      }
+    ]
+  },
+  {
+    "id": "negative_power_is_nlp",
+    "expected": "NLP",
+    "variables": [
+      {
+        "code": "x",
+        "name": "x",
+        "domain": "Reals"
+      },
+      {
+        "code": "y",
+        "name": "y",
+        "domain": "Reals"
+      }
+    ],
+    "formulas": [
+      {
+        "kind": "objective",
+        "dsl_formula": "x**(-1)"
+      }
+    ]
+  },
+  {
+    "id": "cubic_product_is_nlp",
+    "expected": "NLP",
+    "variables": [
+      {
+        "code": "x",
+        "name": "x",
+        "domain": "Reals"
+      },
+      {
+        "code": "y",
+        "name": "y",
+        "domain": "Reals"
+      }
+    ],
+    "formulas": [
+      {
+        "kind": "objective",
+        "dsl_formula": "x*y*x"
+      }
+    ]
+  },
+  {
+    "id": "nested_function_is_nlp",
+    "expected": "NLP",
+    "variables": [
+      {
+        "code": "x",
+        "name": "x",
+        "domain": "Reals"
+      },
+      {
+        "code": "y",
+        "name": "y",
+        "domain": "Reals"
+      }
+    ],
+    "formulas": [
+      {
+        "kind": "objective",
+        "dsl_formula": "sin(sum(x[t] for t in time))"
+      }
+    ]
+  },
+  {
+    "id": "unconverted_asset_function_is_nlp",
+    "expected": "NLP",
+    "variables": [
+      {
+        "code": "x",
+        "name": "x",
+        "domain": "Reals"
+      },
+      {
+        "code": "y",
+        "name": "y",
+        "domain": "Reals"
+      }
+    ],
+    "formulas": [
+      {
+        "kind": "objective",
+        "dsl_formula": "storage_level(x)"
+      }
+    ]
+  },
+  {
+    "id": "absolute_value_is_not_silently_linearized",
+    "expected": "NLP",
+    "variables": [
+      {
+        "code": "x",
+        "name": "x",
+        "domain": "Reals"
+      },
+      {
+        "code": "y",
+        "name": "y",
+        "domain": "Reals"
+      }
+    ],
+    "formulas": [
+      {
+        "kind": "objective",
+        "dsl_formula": "abs(x)"
+      }
+    ]
+  },
+  {
+    "id": "integer_alias_variableType_binary",
+    "expected": "MILP",
+    "variables": [
+      {
+        "code": "x",
+        "variableType": "binary"
+      },
+      {
+        "code": "y",
+        "domain": "Reals"
+      }
+    ],
+    "formulas": [
+      {
+        "kind": "objective",
+        "dsl_formula": "x + y"
+      }
+    ]
+  },
+  {
+    "id": "integer_alias_variable_type_int",
+    "expected": "MILP",
+    "variables": [
+      {
+        "code": "x",
+        "variable_type": "int"
+      },
+      {
+        "code": "y",
+        "domain": "Reals"
+      }
+    ],
+    "formulas": [
+      {
+        "kind": "objective",
+        "dsl_formula": "x + y"
+      }
+    ]
+  },
+  {
+    "id": "integer_alias_domain_NonNegativeIntegers",
+    "expected": "MILP",
+    "variables": [
+      {
+        "code": "x",
+        "domain": "NonNegativeIntegers"
+      },
+      {
+        "code": "y",
+        "domain": "Reals"
+      }
+    ],
+    "formulas": [
+      {
+        "kind": "objective",
+        "dsl_formula": "x + y"
+      }
+    ]
+  },
+  {
+    "id": "integer_alias_type_boolean",
+    "expected": "MILP",
+    "variables": [
+      {
+        "code": "x",
+        "type": "boolean"
+      },
+      {
+        "code": "y",
+        "domain": "Reals"
+      }
+    ],
+    "formulas": [
+      {
+        "kind": "objective",
+        "dsl_formula": "x + y"
+      }
+    ]
+  },
+  {
+    "id": "integer_quadratic_objective",
+    "expected": "MIQP",
+    "variables": [
+      {
+        "code": "x",
+        "variableType": "integer"
+      }
+    ],
+    "formulas": [
+      {
+        "kind": "objective",
+        "dsl_formula": "x^2"
+      }
+    ]
+  },
+  {
+    "id": "integer_nonlinear_constraint",
+    "expected": "MINLP_RESERVED",
+    "variables": [
+      {
+        "code": "x",
+        "variableType": "integer"
+      }
+    ],
+    "formulas": [
+      {
+        "kind": "constraint",
+        "dsl_formula": "x^2 <= 1"
+      }
+    ]
+  },
+  {
+    "id": "runtime_hint_without_components_does_not_upgrade",
+    "expected": "LP",
+    "variables": [
+      {
+        "code": "x",
+        "name": "x",
+        "domain": "Reals"
+      },
+      {
+        "code": "y",
+        "name": "y",
+        "domain": "Reals"
+      }
+    ],
+    "formulas": [
+      {
+        "kind": "objective",
+        "dsl_formula": "x + y"
+      }
+    ],
+    "runtime_parameters": {
+      "hydro_power_mode": "pwl_2d"
+    }
+  },
+  {
+    "id": "removed_compiled_component_does_not_return",
+    "expected": "LP",
+    "variables": [
+      {
+        "code": "x",
+        "name": "x",
+        "domain": "Reals"
+      },
+      {
+        "code": "y",
+        "name": "y",
+        "domain": "Reals"
+      }
+    ],
+    "formulas": [
+      {
+        "kind": "objective",
+        "dsl_formula": "x + y"
+      }
+    ],
+    "advanced": {
+      "component_spec": {
+        "model_problem_type": "MINLP_RESERVED",
+        "variables": [
+          {
+            "code": "old",
+            "domain": "Binary"
+          }
+        ],
+        "components": [
+          {
+            "type": "function_mapping_component"
+          }
+        ],
+        "problem_type_diagnosis": {
+          "inferred_problem_type": "MINLP_RESERVED"
+        }
+      }
+    }
+  },
+  {
+    "id": "stale_component_type_does_not_override_definition",
+    "expected": "LP",
+    "variables": [
+      {
+        "code": "x",
+        "name": "x",
+        "domain": "Reals"
+      },
+      {
+        "code": "y",
+        "name": "y",
+        "domain": "Reals"
+      }
+    ],
+    "formulas": [
+      {
+        "kind": "objective",
+        "dsl_formula": "x + y"
+      }
+    ],
+    "mode": "component_based",
+    "components": [
+      {
+        "component_id": "current_linear",
+        "definition": {
+          "problem_type": "MILP",
+          "variables": [
+            {
+              "code": "x",
+              "variableType": "continuous"
+            }
+          ],
+          "generated_constraints": [
+            {
+              "expression": "x <= 1"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "current_component_schema_introduces_integer",
+    "expected": "MILP",
+    "variables": [
+      {
+        "code": "x",
+        "name": "x",
+        "domain": "Reals"
+      },
+      {
+        "code": "y",
+        "name": "y",
+        "domain": "Reals"
+      }
+    ],
+    "formulas": [
+      {
+        "kind": "objective",
+        "dsl_formula": "x + y"
+      }
+    ],
+    "mode": "component_based",
+    "components": [
+      {
+        "component_id": "current_integer",
+        "definition": {
+          "variables": [
+            {
+              "code": "on",
+              "variableType": "binary"
+            }
+          ],
+          "generated_constraints": [
+            {
+              "expression": "on <= 1"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "disabled_component_does_not_upgrade",
+    "expected": "LP",
+    "variables": [
+      {
+        "code": "x",
+        "name": "x",
+        "domain": "Reals"
+      },
+      {
+        "code": "y",
+        "name": "y",
+        "domain": "Reals"
+      }
+    ],
+    "formulas": [
+      {
+        "kind": "objective",
+        "dsl_formula": "x + y"
+      }
+    ],
+    "mode": "component_based",
+    "components": [
+      {
+        "component_id": "disabled_integer",
+        "enabled": false,
+        "definition": {
+          "variables": [
+            {
+              "code": "on",
+              "domain": "Binary"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "default_2d_pwl_introduces_binaries",
+    "expected": "MILP",
+    "variables": [
+      {
+        "code": "x",
+        "name": "x",
+        "domain": "Reals"
+      },
+      {
+        "code": "y",
+        "name": "y",
+        "domain": "Reals"
+      }
+    ],
+    "formulas": [
+      {
+        "kind": "objective",
+        "dsl_formula": "x + y"
+      }
+    ],
+    "mode": "component_based",
+    "components": [
+      {
+        "type": "function_mapping_2d_component",
+        "x": "x",
+        "y": "y",
+        "z": "z"
+      }
+    ]
+  },
+  {
+    "id": "2d_convex_hull_approximation_remains_lp",
+    "expected": "LP",
+    "variables": [
+      {
+        "code": "x",
+        "name": "x",
+        "domain": "Reals"
+      },
+      {
+        "code": "y",
+        "name": "y",
+        "domain": "Reals"
+      }
+    ],
+    "formulas": [
+      {
+        "kind": "objective",
+        "dsl_formula": "x + y"
+      }
+    ],
+    "mode": "component_based",
+    "components": [
+      {
+        "type": "function_mapping_2d_component",
+        "x": "x",
+        "y": "y",
+        "z": "z",
+        "solve_strategy": "convex_hull_lp_approx"
+      }
+    ]
+  },
+  {
+    "id": "display_only_mapping_does_not_change_type",
+    "expected": "LP",
+    "variables": [
+      {
+        "code": "x",
+        "name": "x",
+        "domain": "Reals"
+      },
+      {
+        "code": "y",
+        "name": "y",
+        "domain": "Reals"
+      }
+    ],
+    "formulas": [
+      {
+        "kind": "objective",
+        "dsl_formula": "x + y"
+      }
+    ],
+    "mode": "component_based",
+    "components": [
+      {
+        "type": "function_mapping_2d_component",
+        "solve_strategy": "display_only"
+      }
+    ]
+  },
+  {
+    "id": "preview_and_disabled_formulas_are_excluded",
+    "expected": "LP",
+    "variables": [
+      {
+        "code": "x",
+        "name": "x",
+        "domain": "Reals"
+      },
+      {
+        "code": "y",
+        "name": "y",
+        "domain": "Reals"
+      }
+    ],
+    "formulas": [
+      {
+        "kind": "objective",
+        "dsl_formula": "x + y"
+      }
+    ],
+    "extra_formulas": [
+      {
+        "kind": "constraint",
+        "dsl_formula": "x*y <= 1",
+        "solve_participation": "preview_only"
+      },
+      {
+        "kind": "objective",
+        "dsl_formula": "sin(x)",
+        "solve_participation": "disabled"
+      }
+    ]
+  },
+  {
+    "id": "generic_mode_excludes_archived_components",
+    "expected": "LP",
+    "variables": [
+      {
+        "code": "x",
+        "name": "x",
+        "domain": "Reals"
+      },
+      {
+        "code": "y",
+        "name": "y",
+        "domain": "Reals"
+      }
+    ],
+    "formulas": [
+      {
+        "kind": "objective",
+        "dsl_formula": "x + y"
+      }
+    ],
+    "mode": "generic_linear",
+    "components": [
+      {
+        "type": "function_mapping_2d_component",
+        "solve_strategy": "triangulated_milp_exact"
+      }
+    ]
+  },
+  {
+    "id": "mccormick_does_not_remove_active_bilinear_formula",
+    "expected": "NLP",
+    "variables": [
+      {
+        "code": "x",
+        "name": "x",
+        "domain": "Reals"
+      },
+      {
+        "code": "y",
+        "name": "y",
+        "domain": "Reals"
+      }
+    ],
+    "formulas": [
+      {
+        "kind": "constraint",
+        "dsl_formula": "x*y <= 1"
+      }
+    ],
+    "mode": "component_based",
+    "components": [
+      {
+        "type": "mccormick_bilinear_relaxation_component",
+        "x": "x",
+        "y": "y",
+        "w": "w",
+        "x_lower": 0,
+        "x_upper": 1,
+        "y_lower": 0,
+        "y_upper": 1
+      }
+    ]
+  },
+  {
+    "id": "function_of_zero_power_is_constant",
+    "expected": "LP",
+    "variables": [
+      {
+        "code": "x",
+        "name": "x",
+        "domain": "Reals"
+      }
+    ],
+    "formulas": [
+      {
+        "kind": "objective",
+        "dsl_formula": "sin(x^0) + x"
+      }
+    ]
+  }
+]

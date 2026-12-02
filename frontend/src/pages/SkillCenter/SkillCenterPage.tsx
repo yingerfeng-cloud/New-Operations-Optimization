@@ -1,5 +1,6 @@
 import { ApiOutlined, BugOutlined, LinkOutlined, ReloadOutlined } from '@ant-design/icons';
-import { Alert, Button, Card, Checkbox, Descriptions, Drawer, Input, Modal, Space, Statistic, Table, Tabs, Tag, Typography, message } from 'antd';
+import { Alert, Button, Card, Checkbox, Descriptions, Drawer, Input, Modal, Space, Statistic, Tabs, Tag, Typography, message } from 'antd';
+import { ResizableTable as Table } from '../../components/ResizableTable';
 import type { ColumnsType } from 'antd/es/table';
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -231,8 +232,6 @@ export function SkillCenterPage() {
       <PageHeader
         title="Skill 服务中心"
         description="集中治理平台 Skill、Schema、Agent 绑定、在线调试和调用记录。"
-        status={<Tag color="blue">/api/skills</Tag>}
-        extra={<Button icon={<ReloadOutlined />} onClick={refresh}>刷新</Button>}
       />
       <div className="skill-metric-grid">
         <Card><Statistic title="Skill 总数" value={stats.total} /></Card>
@@ -244,7 +243,7 @@ export function SkillCenterPage() {
         <Card><Statistic title="平均耗时 ms" value={stats.avg} /></Card>
         <Card><Statistic title="异常 Skill" value={stats.abnormal} /></Card>
       </div>
-      <Card className="content-card section-gap" title="Skill 列表">
+      <Card className="content-card section-gap" title="Skill 列表" extra={<Button icon={<ReloadOutlined />} onClick={refresh}>刷新</Button>}>
         <Table<PlatformSkill>
           rowKey="skill_name"
           loading={skills.isLoading}

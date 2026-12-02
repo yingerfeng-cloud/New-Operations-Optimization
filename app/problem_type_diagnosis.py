@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from app.function_strategy import effective_1d_strategy
+from app.variable_domains import is_integer_variable, variable_type
 
 import ast
 import re
@@ -47,11 +48,28 @@ def solver_supports_problem_type(solver_name: str | None, problem_type: str | No
     return normalize_problem_type(problem_type) in SOLVER_CAPABILITIES.get(key, [])
 
 
+def infer_problem_type_from_generic_spec(generic_spec: dict[str, Any], *, solver_name: str | None = None, requested_problem_type: str | None = None) -> dict[str, Any]:
+    def compiled_row(row: dict[str, Any]) -> dict[str, Any]:
+        # Structured terms are the executable linear form. Source/display
+        # formulas may be placeholders from a legacy draft migration.
+        if "terms" in row or "var" in row:
+            return {"expression_class": "linear", **participation_fields(row)}
+        return row
+
+    return infer_problem_type(
+        variables=list(generic_spec.get("variables") or []),
+        constraints=[compiled_row(row) for row in generic_spec.get("constraints") or []],
+        objective_terms=[compiled_row(row) for row in (generic_spec.get("objective") or {}).get("terms") or []],
+        solver_name=solver_name, requested_problem_type=requested_problem_type,
+    )
+
+
 def infer_problem_type_from_draft(draft: dict[str, Any], solver_name: str | None = None) -> dict[str, Any]:
     semantic = draft.get("semantic") or {}
     variables = list(semantic.get("variables") or [])
     variable_details = [_variable_detail(variable, "", "模型语义") for variable in variables]
-    components = _resolve_components(draft.get("components") or [])
+    component_rows = [] if (draft.get("basic_info") or {}).get("builder_mode") == "generic_linear" else draft.get("components") or []
+    components = _resolve_components(component_rows)
     for component in components:
         definition = component.get("definition") or {}
         component_id = str(component.get("component_id") or component.get("type") or "")
@@ -59,11 +77,27 @@ def infer_problem_type_from_draft(draft: dict[str, Any], solver_name: str | None
         for variable in definition.get("variables") or []:
             variables.append(variable)
             variable_details.append(_variable_detail(variable, component_id, component_name))
-    constraints = deepcopy(draft.get("generated_constraints") or [])
-    if not constraints:
-        constraints = _constraints_from_draft(draft, components)
+    basic = draft.get("basic_info") or {}
+    native_type = None
+    build_error = None
+    if basic.get("builder_mode") in {"template_based", "domain_builder"}:
+        from app.builders.pyomo_builder import build_native_template
+        from app.solvers.solver_router import solver_router
+
+        try:
+            native = build_native_template(basic.get("template_code") or basic.get("model_code"), semantic, draft.get("runtime_parameters") or {})
+            if native is not None:
+                native_type = solver_router.infer_problem_type_from_model(native[0])
+        except (KeyError, ValueError, TypeError, IndexError, RuntimeError, ArithmeticError) as exc:
+            build_error = {"field": "runtime_parameters", "error": "模板模型构建失败", "actual": str(exc)}
+
+    # The native builder owns its equations. Its legacy constraint and objective
+    # rows describe them for display. Explicit editor formulas still get checked.
+    constraints = ([row for row in draft.get("formulas") or [] if row.get("kind") == "constraint"]
+                   if native_type else _constraints_from_draft(draft, components))
     constraints = [item for item in constraints if _constraint_affects_problem_type(item)]
-    objective_terms = deepcopy((draft.get("objective") or {}).get("terms") or [])
+    objective_formulas = [item for item in draft.get("formulas") or [] if item.get("kind") == "objective" and participates_in_solve(item)]
+    objective_terms = objective_formulas if native_type else deepcopy(objective_formulas or (draft.get("objective") or {}).get("terms") or [])
     requested = (draft.get("advanced") or {}).get("manual_problem_type_override") or (draft.get("basic_info") or {}).get("problem_type")
     diagnosis = infer_problem_type(
         variables=variables,
@@ -73,7 +107,13 @@ def infer_problem_type_from_draft(draft: dict[str, Any], solver_name: str | None
         variable_details=variable_details,
         solver_name=solver_name or (draft.get("basic_info") or {}).get("solver"),
         requested_problem_type=requested,
+        native_problem_type=native_type,
     )
+    if native_type:
+        diagnosis["native_builder"] = {"template_code": basic.get("template_code") or basic.get("model_code"), "problem_type": native_type}
+    if build_error:
+        diagnosis["diagnostic_errors"].append(build_error)
+        diagnosis.update(diagnosis_ready=False, publish_valid=False)
     nonlinear_report = analyze_draft(draft, solver_name=solver_name or (draft.get("basic_info") or {}).get("solver"))
     diagnosis = _apply_nonlinear_diagnosis(diagnosis, nonlinear_report)
     draft["inferred_problem_type"] = diagnosis["inferred_problem_type"]
@@ -119,38 +159,36 @@ def infer_problem_type(
     variable_details: list[dict[str, Any]] | None = None,
     solver_name: str | None = None,
     requested_problem_type: str | None = None,
+    native_problem_type: str | None = None,
 ) -> dict[str, Any]:
+    components = [item for item in components or [] if participates_in_solve(_component_cfg(item))]
+    constraints = [item for item in constraints if _constraint_affects_problem_type(item)]
+    objective_terms = [item for item in objective_terms if _constraint_affects_problem_type(item)]
+    for component in components:
+        definition = component.get("definition") or component
+        constraints.extend(item for item in definition.get("generated_constraints") or definition.get("constraints") or [] if participates_in_solve(item))
+        objective_terms.extend(item for item in definition.get("generated_objective_terms") or definition.get("objective_terms") or [] if participates_in_solve(item))
     variable_types = _variable_types(variables)
     variable_names = _variable_names(variables)
-    variable_types.extend(_component_field_values(components or [], "variable_types"))
+    variable_types.extend(_component_field_values(components, "variable_types"))
     has_integer = any(_is_integer_type(item) for item in variable_types)
-    expression_class = _max_expression_class(
-        [_expression_class(item, variable_names) for item in constraints]
-        + [_expression_class(item, variable_names) for item in objective_terms]
-        + _component_field_values(components or [], "expression_class")
-    )
-    raw_nonlinear_report = build_nonlinear_report(
-        [
-            *[
-                finding
-                for item in constraints
-                for finding in _analyze_problem_type_expression(item, variable_names, solver_name, has_integer)
-            ],
-            *[
-                finding
-                for item in objective_terms
-                for finding in _analyze_problem_type_expression(item, variable_names, solver_name, has_integer)
-            ],
-        ]
-    )
-    if any(
-        item.get("nonlinear_type") in {"bilinear", "division", "function_1d", "function_2d", "general_nonlinear_function", "high_order_power"}
-        and not item.get("converted")
-        and not item.get("supported_by_current_solver")
-        for item in raw_nonlinear_report.get("relationships") or []
-    ):
-        expression_class = "nonlinear"
-    active_piecewise = [item for item in constraints if _is_active_piecewise(item)]
+    expression_class = _model_expression_class(constraints, objective_terms, variable_names)
+    if native_problem_type:
+        has_integer = native_problem_type in {"MILP", "MIQP", "MINLP_RESERVED"}
+        native_class = {"QP": "quadratic", "MIQP": "quadratic", "NLP": "nonlinear", "MINLP_RESERVED": "nonlinear"}.get(native_problem_type, "linear")
+        expression_class = _max_expression_class([native_class, expression_class])
+    diagnostic_errors = []
+    for row in [*constraints, *objective_terms]:
+        if isinstance(row, dict) and str(row.get("type") or "") in {"piecewise", "piecewise_2d", "mccormick"}:
+            continue
+        text = formula_expression(row) if isinstance(row, dict) else str(row)
+        if not text:
+            continue
+        try:
+            ast.parse(_pythonize_expression(text), mode="eval")
+        except (SyntaxError, ValueError):
+            diagnostic_errors.append({"field": "formula", "error": "表达式不合法，需先通过公式校验才能判断问题类型", "actual": text})
+    active_piecewise = [item for item in [*constraints, *objective_terms] if _is_active_piecewise(item)]
     if active_piecewise:
         has_integer = True
     if expression_class == "nonlinear":
@@ -161,8 +199,22 @@ def infer_problem_type(
         inferred = "MILP" if has_integer else "LP"
     requested = normalize_problem_type(requested_problem_type or inferred)
     integer_details = [item for item in variable_details or [] if item.get("is_integer")]
-    effective_solver = solver_name or RECOMMENDED_SOLVERS.get(requested, "HiGHS")
-    supported = solver_supports_problem_type(effective_solver, requested)
+    effective_solver = solver_name or RECOMMENDED_SOLVERS.get(inferred, "HiGHS")
+    supported = solver_supports_problem_type(effective_solver, inferred)
+    raw_nonlinear_report = build_nonlinear_report(
+        [
+            *[
+                finding
+                for item in constraints
+                for finding in _analyze_problem_type_expression(item, variable_names, effective_solver, has_integer)
+            ],
+            *[
+                finding
+                for item in objective_terms
+                for finding in _analyze_problem_type_expression(item, variable_names, effective_solver, has_integer)
+            ],
+        ]
+    )
     warnings = _risk_lines(inferred, requested, solver_name, supported)
     function_usage = _function_asset_usage(components or [])
     result = {
@@ -172,18 +224,20 @@ def infer_problem_type(
         "requested_problem_type": requested,
         "effective_problem_type": requested,
         "expression_class": expression_class,
+        "diagnosis_ready": not diagnostic_errors,
+        "diagnostic_errors": diagnostic_errors,
         "has_integer_variables": has_integer,
         "variable_types": sorted(set(variable_types or ["continuous"])),
         "integer_variable_details": integer_details,
         "solver": effective_solver,
         "solver_supported": supported,
-        "solver_supported_problem_types": SOLVER_CAPABILITIES.get(str(solver_name or "highs").lower(), []),
+        "solver_supported_problem_types": SOLVER_CAPABILITIES.get(str(effective_solver or "highs").lower(), []),
         "reasons": _reason_lines(inferred, has_integer, expression_class, integer_details),
         "warnings": warnings,
         "function_assets_used": function_usage["function_assets_used"],
         "linearization_strategy": function_usage["linearization_strategy"],
         "nonlinear_diagnostics": raw_nonlinear_report,
-        "publish_valid": is_problem_type_override_valid(inferred, requested) and supported and not raw_nonlinear_report.get("has_blocking_nonlinearity", False),
+        "publish_valid": not diagnostic_errors and is_problem_type_override_valid(inferred, requested) and supported and not raw_nonlinear_report.get("has_blocking_nonlinearity", False),
     }
     if inferred == "NLP":
         result["local_optimum_warning"] = True
@@ -196,6 +250,8 @@ def infer_problem_type(
 
 
 def validate_problem_type_override(diagnosis: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    if diagnosis.get("diagnostic_errors"):
+        return deepcopy(diagnosis["diagnostic_errors"]), []
     inferred = normalize_problem_type(diagnosis.get("inferred_problem_type"))
     requested = normalize_problem_type(diagnosis.get("requested_problem_type") or diagnosis.get("effective_problem_type"))
     errors: list[dict[str, Any]] = []
@@ -206,10 +262,11 @@ def validate_problem_type_override(diagnosis: dict[str, Any]) -> tuple[list[dict
         variable_name = first.get("variable_name") or "binary/integer"
         variable_type = str(first.get("variable_type") or "binary").lower()
         zh_type = "二进制" if variable_type in {"binary", "bool", "boolean"} else "整数"
+        cause = f"{zh_type}变量 {variable_name}" if diagnosis.get("has_integer_variables") else "二次目标函数" if inferred == "QP" else "非线性表达式"
         errors.append(
             {
                 "field": "model_draft.basic_info.problem_type",
-                "error": f"当前模型包含{zh_type}变量 {variable_name}，系统推荐 {inferred}，不能发布为 {requested}。",
+                "error": f"当前模型包含{cause}，系统推荐 {inferred}，不能发布为 {requested}。",
                 "actual": requested,
                 "expected": inferred,
                 "suggestion": "请改用系统推荐类型，或先移除导致问题类型升级的整数变量/二次/非线性表达式。",
@@ -228,8 +285,8 @@ def validate_problem_type_override(diagnosis: dict[str, Any]) -> tuple[list[dict
         errors.append(
             {
                 "field": "solver",
-                "error": f"求解器 {diagnosis.get('solver') or 'HiGHS'} 不支持问题类型 {requested}",
-                "actual": requested,
+                "error": f"求解器 {diagnosis.get('solver') or 'HiGHS'} 不支持实际问题类型 {inferred}",
+                "actual": inferred,
                 "expected": ", ".join(diagnosis.get("solver_supported_problem_types") or []),
                 "suggestion": "请切换求解器，或调整模型使其回到当前求解器支持的问题类型。",
             }
@@ -249,7 +306,7 @@ def component_problem_type_fields(payload: dict[str, Any]) -> dict[str, Any]:
     terms = [item for item in list(payload.get("objective_terms") or payload.get("generated_objective_terms") or []) if _constraint_affects_problem_type(item)]
     variable_types = payload.get("variable_types") or _variable_types(variables) or ["continuous"]
     variable_names = _variable_names(variables)
-    expression_class = _max_expression_class([_expression_class(item, variable_names) for item in constraints + terms])
+    expression_class = _model_expression_class(constraints, terms, variable_names)
     has_integer = any(_is_integer_type(item) for item in variable_types)
     active_piecewise = [
         item
@@ -287,40 +344,11 @@ def _analyze_problem_type_expression(item: dict[str, Any] | str, variable_names:
 
 def _apply_nonlinear_diagnosis(diagnosis: dict[str, Any], nonlinear_report: dict[str, Any]) -> dict[str, Any]:
     result = deepcopy(diagnosis)
+    nonlinear_report = build_nonlinear_report([*((diagnosis.get("nonlinear_diagnostics") or {}).get("relationships") or []), *(nonlinear_report.get("relationships") or [])])
     result["nonlinear_diagnostics"] = nonlinear_report
-    blocking = bool(nonlinear_report.get("has_blocking_nonlinearity"))
-    if blocking:
-        has_integer = bool(result.get("has_integer_variables"))
-        inferred = "MINLP_RESERVED" if has_integer else "NLP"
-        result["inferred_problem_type"] = inferred
-        result["recommended_problem_type"] = inferred
-        result["recommended_solver"] = RECOMMENDED_SOLVERS.get(inferred, "Ipopt")
-        result["expression_class"] = "nonlinear"
-        requested = normalize_problem_type(result.get("requested_problem_type") or result.get("effective_problem_type") or inferred)
-        result["publish_valid"] = inferred == "NLP" and requested == "NLP" and solver_supports_problem_type(result.get("solver") or "Ipopt", requested)
-        result.setdefault("warnings", [])
-        result["warnings"] = list(result["warnings"]) + [
-            "存在未转换的非线性表达式，必须先选择 McCormick、PWL 或 NLP/MINLP 预留策略，不能静默交给 HiGHS。"
-        ]
-        result["solver_supported"] = solver_supports_problem_type(result.get("solver") or ("Ipopt" if inferred == "NLP" else None), requested)
-        if inferred == "NLP":
-            result["local_optimum_warning"] = True
-            result["nlp_pilot"] = True
-            result["warnings"] = list(result["warnings"]) + ["NLP 使用 Ipopt 求解时只承诺求解器返回状态或局部最优，不承诺全局最优。"]
-        if inferred == "MINLP_RESERVED":
-            result["minlp_reserved"] = True
-            result["publish_valid"] = False
-            result["warnings"] = list(result["warnings"]) + ["当前平台暂不支持生产级 MINLP 求解，请选择线性化策略或简化模型。"]
-    else:
-        if not nonlinear_report.get("count") and not nonlinear_report.get("blocking_items") and result.get("expression_class") == "nonlinear":
-            inferred = "MILP" if result.get("has_integer_variables") else "LP"
-            result["inferred_problem_type"] = inferred
-            result["recommended_problem_type"] = inferred
-            result["recommended_solver"] = RECOMMENDED_SOLVERS.get(inferred, "HiGHS")
-            result["expression_class"] = "linear"
-            requested = normalize_problem_type(result.get("requested_problem_type") or result.get("effective_problem_type") or inferred)
-            result["publish_valid"] = is_problem_type_override_valid(inferred, requested) and solver_supports_problem_type(result.get("solver"), requested)
-        result["publish_valid"] = bool(result.get("publish_valid", True))
+    result["publish_valid"] = bool(result.get("publish_valid")) and not nonlinear_report.get("has_blocking_nonlinearity", False)
+    if nonlinear_report.get("has_blocking_nonlinearity"):
+        result["warnings"] = list(result.get("warnings") or []) + ["存在未转换或不受当前求解器支持的非线性表达式，请先完成线性化或选择支持的求解路径。"]
     return result
 
 
@@ -338,7 +366,7 @@ def _constraint_affects_problem_type(item: dict[str, Any]) -> bool:
 
 
 def _resolve_components(components: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    return [_resolve_component_definition(item) for item in components if item.get("enabled", True) is not False]
+    return [_resolve_component_definition(item) for item in components if participates_in_solve(_component_cfg(item))]
 
 
 def _component_cfg(component: dict[str, Any]) -> dict[str, Any]:
@@ -440,21 +468,21 @@ def _custom_component_from_known_stores(component_id: str) -> dict[str, Any]:
 def _constraints_from_draft(draft: dict[str, Any], components: list[dict[str, Any]]) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     by_id = {str(item.get("type") or item.get("component_id")): item for item in components}
-    for component in draft.get("components") or []:
+    for component in components:
         if component.get("enabled", True) is False:
             continue
         component_id = str(component.get("type") or component.get("component_id") or "")
         definition = (by_id.get(component_id) or {}).get("definition") or {}
         rows.extend(definition.get("generated_constraints") or component.get("generated_constraints") or [])
-    rows.extend(draft.get("constraints") or [])
+    formulas = [item for item in draft.get("formulas") or [] if item.get("kind") == "constraint" and participates_in_solve(item)]
+    rows.extend(formulas or draft.get("constraints") or draft.get("generated_constraints") or [])
     return rows
 
 
 def _variable_types(variables: list[dict[str, Any]]) -> list[str]:
     values = []
     for variable in variables:
-        raw = str(variable.get("domain") or variable.get("type") or variable.get("variable_type") or "continuous")
-        values.append("integer" if _is_integer_type(raw) else "continuous")
+        values.append("integer" if is_integer_variable(variable) else "continuous")
     return values
 
 
@@ -468,7 +496,7 @@ def _variable_names(variables: list[dict[str, Any]]) -> set[str]:
 
 
 def _variable_detail(variable: dict[str, Any], component_id: str, component_name: str) -> dict[str, Any]:
-    raw = str(variable.get("type") or variable.get("domain") or variable.get("variable_type") or "continuous").lower()
+    raw = variable_type(variable)
     return {
         "component_id": component_id,
         "component_name": component_name,
@@ -479,7 +507,7 @@ def _variable_detail(variable: dict[str, Any], component_id: str, component_name
 
 
 def _is_integer_type(value: Any) -> bool:
-    return str(value or "").replace("_", "").upper() in {item.replace("_", "") for item in INTEGER_DOMAINS}
+    return is_integer_variable({"domain": value})
 
 
 def _component_field_values(components: list[dict[str, Any]], field: str) -> list[str]:
@@ -494,34 +522,29 @@ def _component_field_values(components: list[dict[str, Any]], field: str) -> lis
     return values
 
 
+def _model_expression_class(constraints: list[dict[str, Any]], objectives: list[dict[str, Any]], variable_names: set[str]) -> str:
+    # QP/MIQP require linear constraints. Quadratic constraints follow the
+    # general NLP/MINLP path, consistently with the final Pyomo model router.
+    if any(_expression_class(row, variable_names) != "linear" for row in constraints):
+        return "nonlinear"
+    return _max_expression_class([_expression_class(row, variable_names) for row in objectives])
+
+
 def _expression_class(item: dict[str, Any] | str, variable_names: set[str] | None = None) -> str:
     if isinstance(item, dict):
-        explicit = item.get("expression_class")
-        if explicit in {"linear", "quadratic", "nonlinear"}:
-            return str(explicit)
+        if str(item.get("type") or "").lower() in {"piecewise", "piecewise_2d", "mccormick"}:
+            return "linear"
         expression = formula_expression(item) or str(item.get("math_constraint") or "")
+        if not expression:
+            return str(item.get("expression_class")) if item.get("expression_class") in {"linear", "quadratic", "nonlinear"} else "linear"
     else:
         expression = str(item or "")
-    lowered = expression.lower()
-    if "delta(" in lowered:
-        expression = _expand_delta_expression(expression)
-        lowered = expression.lower()
-    if "piecewise(" in lowered:
-        return "linear"
-    if any(token in lowered for token in ("sin(", "cos(", "exp(", "log(", "sqrt(", "**3", "^3")):
-        return "nonlinear"
-    if "**2" in lowered or "^2" in lowered:
-        return "quadratic"
     try:
         tree = ast.parse(_pythonize_expression(expression), mode="eval")
-    except SyntaxError:
-        return "linear"
-    degree = _degree(tree.body, variable_names or set())
-    if degree > 2:
+    except (SyntaxError, ValueError):
         return "nonlinear"
-    if degree == 2:
-        return "quadratic"
-    return "linear"
+    degree = _degree(tree.body, variable_names or set())
+    return "nonlinear" if degree > 2 else "quadratic" if degree == 2 else "linear"
 
 
 def _pythonize_expression(expression: str) -> str:
@@ -540,30 +563,42 @@ def _expand_delta_expression(expression: str) -> str:
     return re.sub(r"\bdelta\s*\(\s*([A-Za-z_]\w*)\s*\)", repl, str(expression or ""))
 
 
-def _degree(node: ast.AST, variable_names: set[str]) -> int:
+def _degree(node: ast.AST, variable_names: set[str]) -> float:
     if isinstance(node, ast.Expression):
         return _degree(node.body, variable_names)
     if isinstance(node, ast.Compare):
         return max([_degree(node.left, variable_names), *[_degree(item, variable_names) for item in node.comparators]])
     if isinstance(node, ast.BinOp):
+        left, right = _degree(node.left, variable_names), _degree(node.right, variable_names)
         if isinstance(node.op, (ast.Add, ast.Sub)):
-            return max(_degree(node.left, variable_names), _degree(node.right, variable_names))
+            return max(left, right)
         if isinstance(node.op, ast.Mult):
-            return _degree(node.left, variable_names) + _degree(node.right, variable_names)
-        if isinstance(node.op, ast.Pow) and isinstance(node.right, ast.Constant):
-            return _degree(node.left, variable_names) * int(node.right.value)
+            return left + right
         if isinstance(node.op, ast.Div):
-            right_degree = _degree(node.right, variable_names)
-            return 3 if right_degree else _degree(node.left, variable_names)
+            return float("inf") if right else left
+        if isinstance(node.op, ast.Pow):
+            exponent_node = node.right
+            sign = 1
+            if isinstance(exponent_node, ast.UnaryOp) and isinstance(exponent_node.op, (ast.UAdd, ast.USub)):
+                sign = -1 if isinstance(exponent_node.op, ast.USub) else 1
+                exponent_node = exponent_node.operand
+            exponent = sign * exponent_node.value if isinstance(exponent_node, ast.Constant) and isinstance(exponent_node.value, (int, float)) else None
+            if left == 0 and right == 0:
+                return 0
+            if right or exponent is None or exponent < 0 or not float(exponent).is_integer():
+                return float("inf")
+            return 0 if exponent == 0 else left * exponent
     if isinstance(node, ast.Call):
-        if isinstance(node.func, ast.Name) and node.func.id == "sum":
-            return max((_degree(arg, variable_names) for arg in node.args), default=0)
-        return 3
+        degree = max((_degree(arg, variable_names) for arg in node.args), default=0)
+        if degree == 0 or isinstance(node.func, ast.Name) and node.func.id in {"sum", "delta"}:
+            return degree
+        if isinstance(node.func, ast.Name) and node.func.id in {"piecewise", "piecewise_2d"} and degree <= 1:
+            return 1
+        return float("inf")
     if isinstance(node, ast.GeneratorExp):
         return _degree(node.elt, variable_names)
     if isinstance(node, ast.Subscript):
-        base = node.value.id if isinstance(node.value, ast.Name) else ""
-        return 1 if base in variable_names else 0
+        return 1 if isinstance(node.value, ast.Name) and node.value.id in variable_names else 0
     if isinstance(node, ast.Name):
         return 1 if node.id in variable_names else 0
     if isinstance(node, ast.Constant):

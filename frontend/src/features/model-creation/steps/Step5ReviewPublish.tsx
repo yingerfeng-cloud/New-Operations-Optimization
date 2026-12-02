@@ -1,4 +1,5 @@
-import { Alert, Button, Card, Checkbox, Collapse, Descriptions, Space, Table, Tag, Typography, message } from 'antd';
+import { Alert, Button, Card, Checkbox, Collapse, Descriptions, Space, Tag, Typography, message } from 'antd';
+import { ResizableTable as Table } from '../../../components/ResizableTable';
 import { useEffect, useState } from 'react';
 import type { ModelAsset } from '../../../types/model';
 import type { ModelDraft } from '../stores/modelCreationStore';
@@ -8,21 +9,13 @@ import { JsonViewer } from '../../../components/JsonViewer';
 import { analyzeDraftNonlinear } from '../utils/nonlinearDiagnostics';
 import { getSolverStatus, type SolverStatusResponse } from '../../../api/solvers';
 import { SolverRunSettings } from '../../../components/SolverRunSettings';
-
-const sectionLabels: Record<string, string> = {
-  basic_info: '基础信息校验',
-  semantic_structure: '语义结构校验',
-  formula: '公式校验',
-  component_dependencies: '组件依赖校验',
-  parameter_bindings: '参数绑定校验',
-  runtime_parameters: '运行参数完整性校验',
-  problem_type: '问题类型诊断',
-  solver_compatibility: '求解器兼容性',
-};
+import { modelBuildModeLabel, modelCheckSectionLabels, modelCheckStatusColor, modelCheckStatusLabel, modelNonlinearTypeLabel, modelProblemTypeLabel, modelSolveStrategyLabel, modelTestStatusLabel } from '../utils/modelCheckPresentation';
+import { activeDraftForBuilderMode } from '../utils/builderModeTransition';
 
 const sectionFixStep: Record<string, number> = {
   basic_info: 0,
   semantic_structure: 1,
+  time_dimension: 1,
   formula: 2,
   component_dependencies: 1,
   parameter_bindings: 1,
@@ -33,7 +26,7 @@ const sectionFixStep: Record<string, number> = {
 
 function statusOf(result: unknown) {
   const value = result as Record<string, unknown> | undefined;
-  return String(value?.status || value?.state || '-');
+  return modelTestStatusLabel(String(value?.status || value?.state || ''));
 }
 
 function pwl2dRiskRows(draft: ModelDraft) {
@@ -83,6 +76,8 @@ export function Step5ReviewPublish({
   solverStatus?: SolverStatusResponse;
   onChange?: (draft: ModelDraft) => void;
 }) {
+  draft = activeDraftForBuilderMode(draft);
+  draft = { ...draft, components: draft.components.filter(component => component.enabled !== false) };
   const [testResult, setTestResult] = useState<unknown>();
   const [error, setError] = useState('');
   const [nlpRiskAcknowledged, setNlpRiskAcknowledged] = useState(false);
@@ -112,10 +107,12 @@ export function Step5ReviewPublish({
   }, [solverStatusOverride]);
 
   const dryRun = (testResult as ModelAsset | undefined)?.dry_run_result;
-  const diagnosis = ((dryRun as Record<string, unknown> | undefined)?.problem_type_diagnosis || draft.advanced.component_spec?.problem_type_diagnosis || {}) as Record<string, unknown>;
-  const inferredProblemType = String(diagnosis.inferred_problem_type || draft.advanced.component_spec?.model_problem_type || draft.basic_info.solver || '').toUpperCase();
-  const isNlp = inferredProblemType === 'NLP' || String(diagnosis.recommended_solver || draft.basic_info.solver || '').toLowerCase() === 'ipopt';
-  const isMinlpReserved = inferredProblemType === 'MINLP_RESERVED' || inferredProblemType === 'MINLP';
+  const diagnosis = ((dryRun as Record<string, unknown> | undefined)?.problem_type_diagnosis || draft.advanced.component_spec?.problem_type_diagnosis || draft.advanced.generic_spec?.problem_type_diagnosis || {}) as Record<string, unknown>;
+  const inferredProblemType = validation.problemType;
+  const recommendedSolver = !inferredProblemType ? '待问题类型确认' : inferredProblemType === 'NLP' ? 'Ipopt' : ['LP', 'MILP'].includes(inferredProblemType) ? 'HiGHS' : '暂不支持';
+  const isNlp = inferredProblemType === 'NLP';
+  const supportsNativeNlp = isNlp && draft.basic_info.solver.toLowerCase() === 'ipopt';
+  const isMinlpReserved = inferredProblemType === 'MINLP_RESERVED';
   const ipoptAvailable = solverStatus?.ipopt?.available === true;
   const nlpStatusPending = isNlp && !solverStatus && !solverStatusError;
   const nlpBlockedByIpopt = isNlp && !ipoptAvailable;
@@ -127,7 +124,7 @@ export function Step5ReviewPublish({
   const hasLinearizedNonlinear = functionAssetsUsed.length > 0 || linearizationStrategy.length > 0 || pwl2dRiskRows(draft).length > 0;
   const pwl2dMilpCount = pwl2dRows.filter(row => row.solve_strategy === 'triangulated_milp_exact').length;
   const hasBlockingPwl2dScale = pwl2dRows.some(row => Number(row.expanded_size) > 4000);
-  const hasBlockingNonlinear = nonlinearReport.has_blocking_nonlinearity;
+  const hasBlockingNonlinear = nonlinearReport.blocking_items.some(item => !supportsNativeNlp || item.source?.startsWith('components['));
   const blockingReasons = Object.values(validation.sections).flatMap(section => section.errors || []);
   const publishBlocked = !validation.valid || hasBlockingPwl2dScale || isMinlpReserved || nlpStatusPending || nlpBlockedByIpopt || (nlpRequiresRiskAck && !nlpRiskAcknowledged);
   const publishBlockReason = isMinlpReserved
@@ -158,7 +155,7 @@ export function Step5ReviewPublish({
 
   return (
     <>
-      {onChange && <SolverRunSettings value={draft.advanced.solver_config} disabled={pending} onChange={solver_config => onChange({ ...draft, advanced: { ...draft.advanced, solver_config } })} />}
+      <Card title="模型校验" className="review-validation-section" data-section-key="validation">
       <Alert
         className="compact-step-note"
         showIcon
@@ -180,30 +177,35 @@ export function Step5ReviewPublish({
         {Object.entries(validation.sections).map(([name, result]) => (
           <div className="validation-row" key={name}>
             <div>
-              <Typography.Text strong>{sectionLabels[name] || name}</Typography.Text>
-              <Typography.Text type="secondary">{result.errors.join('; ') || '无问题'}</Typography.Text>
+              <Typography.Text strong>{modelCheckSectionLabels[name] || '模型检查项'}</Typography.Text>
+              <Typography.Text type="secondary">{result.errors.join('；') || result.message || (result.valid ? '无问题' : '待检查')}</Typography.Text>
               {!result.valid && <Typography.Text type="secondary">修复建议：返回对应步骤补齐缺失配置，再重新校验。</Typography.Text>}
             </div>
             <Space>
-              <Tag color={result.valid ? 'green' : 'red'}>{result.valid ? '通过' : '阻断'}</Tag>
+              <Tag color={modelCheckStatusColor(result)}>{modelCheckStatusLabel(result)}</Tag>
               {!result.valid && onFixStep && <Button size="small" onClick={() => onFixStep(sectionFixStep[name] ?? 0)}>去修复</Button>}
             </Space>
           </div>
         ))}
       </div>
-      <Card title="发布诊断" className="section-gap">
-        <Descriptions size="small" column={4} items={[
-          { key: 'inferred', label: '诊断问题类型', children: String(diagnosis.inferred_problem_type || draft.advanced.component_spec?.model_problem_type || '-') },
-          { key: 'recommended', label: '推荐求解器', children: ['QP', 'MIQP'].includes(inferredProblemType) ? '原生求解未支持' : String(diagnosis.recommended_solver || 'HiGHS') },
+      </Card>
+      <Card title="发布信息" className="section-gap" data-section-key="publish-info">
+        <Descriptions size="small" column={{ xs: 1, sm: 2, xl: 4 }} items={[
+          { key: 'name', label: '模型名称', children: draft.basic_info.name },
+          { key: 'code', label: '模型编码', children: draft.basic_info.model_code },
+          { key: 'scenario', label: '业务场景', children: draft.basic_info.scenario },
+          { key: 'mode', label: '建模模式', children: modelBuildModeLabel(draft.basic_info.builder_mode) },
+          { key: 'inferred', label: '诊断问题类型', children: modelProblemTypeLabel(inferredProblemType) },
+          { key: 'recommended', label: '推荐求解器', children: recommendedSolver },
           { key: 'functions', label: '函数资产数量', children: functionAssetsUsed.length },
-          { key: 'linearization', label: '线性化策略', children: linearizationStrategy.length ? linearizationStrategy.map(item => <Tag key={String(item)}>{String(item)}</Tag>) : '-' },
+          { key: 'linearization', label: '线性化策略', children: linearizationStrategy.length ? linearizationStrategy.map(item => <Tag key={String(item)}>{modelSolveStrategyLabel(String(item))}</Tag>) : '-' },
         ]} />
       </Card>
-      <Card title="模型求解路径" className="section-gap">
+      <Card title="模型求解路径" className="section-gap" data-section-key="compatibility">
         <Descriptions size="small" column={2} items={[
-          { key: 'path', label: '当前路径', children: isMinlpReserved ? 'MINLP_RESERVED' : isNlp ? '原生 NLP 模型' : hasLinearizedNonlinear ? 'PWL / McCormick 线性化模型' : '线性 / 混合整数线性模型' },
-          { key: 'solver', label: '求解器', children: isNlp ? 'Ipopt' : 'HiGHS' },
-          { key: 'description', label: '说明', span: 2, children: isMinlpReserved ? '当前模型包含整数变量和非线性表达式，平台当前未开放生产级 MINLP 求解。建议改用 1D/2D PWL 或 McCormick 线性化。' : isNlp ? '当前问题类型：NLP；求解方式：原生非线性求解；风险：可能为局部最优，依赖初值、变量上下界和模型尺度。' : hasLinearizedNonlinear ? '当前模型包含非线性物理关系，但已通过 1D PWL / 2D PWL / McCormick 转换为 LP/MILP。' : '当前问题类型：LP / MILP，默认使用 HiGHS。' },
+          { key: 'path', label: '当前路径', children: !inferredProblemType ? '待数学展开确认' : isMinlpReserved ? 'MINLP（暂不支持）' : isNlp ? '原生 NLP 模型' : ['QP', 'MIQP'].includes(inferredProblemType) ? `${inferredProblemType}（暂不支持）` : hasLinearizedNonlinear ? 'PWL / McCormick 线性化模型' : '线性 / 混合整数线性模型' },
+          { key: 'solver', label: '配置求解器', children: inferredProblemType ? draft.basic_info.solver || '待配置' : '待问题类型确认' },
+          { key: 'description', label: '说明', span: 2, children: !inferredProblemType ? '请先完成模型语义、数学展开和公式检查，再确认求解路径。' : isMinlpReserved ? '当前模型包含整数变量和非线性表达式，平台当前未开放生产级 MINLP 求解。建议改用一维或二维 PWL 或 McCormick 线性化。' : isNlp ? '当前问题类型：NLP；求解方式：原生非线性求解；风险：可能为局部最优，依赖初值、变量上下界和模型尺度。' : ['QP', 'MIQP'].includes(inferredProblemType) ? '当前平台尚未开放原生二次规划求解，请选择受支持的线性化策略。' : hasLinearizedNonlinear ? '当前模型包含非线性物理关系，但已通过一维 PWL、二维 PWL 或 McCormick 转换为 LP/MILP。' : `当前问题类型：${inferredProblemType}，推荐使用 HiGHS。` },
         ]} />
       </Card>
       {isNlp && ipoptAvailable && (
@@ -224,10 +226,10 @@ export function Step5ReviewPublish({
         <Card title="NLP 发布检查" className="section-gap">
           <Descriptions size="small" column={3} items={[
             { key: 'ipopt', label: 'Ipopt 是否可用', children: ipoptAvailable ? '是' : '否' },
-            { key: 'integer', label: '是否包含整数变量', children: String(Boolean(diagnosis.has_integer_variables || isMinlpReserved)) },
+            { key: 'integer', label: '是否包含整数变量', children: diagnosis.has_integer_variables || isMinlpReserved ? '是' : '否' },
             { key: 'expr', label: '非线性表达式数量', children: nonlinearReport.count },
-            { key: 'bounds', label: '变量上下界完整性', children: String(diagnosis.variable_bounds_complete ?? '请以 dry-run 为准') },
-            { key: 'initial', label: '变量初值情况', children: String(diagnosis.initial_values_complete ?? '建议提供合理初值') },
+            { key: 'bounds', label: '变量上下界完整性', children: typeof diagnosis.variable_bounds_complete === 'boolean' ? diagnosis.variable_bounds_complete ? '完整' : '不完整' : '请以试运行为准' },
+            { key: 'initial', label: '变量初值情况', children: typeof diagnosis.initial_values_complete === 'boolean' ? diagnosis.initial_values_complete ? '完整' : '不完整' : '建议提供合理初值' },
             { key: 'local', label: '局部最优风险', children: '存在' },
             { key: 'scale', label: '模型尺度风险', children: nonlinearReport.count > 20 ? '需关注' : '低' },
             { key: 'supported', label: '求解器是否支持', children: isNlp && ipoptAvailable ? '支持连续变量 NLP' : '当前不可用' },
@@ -248,7 +250,7 @@ export function Step5ReviewPublish({
           className="section-gap compact-step-note"
           type="error"
           showIcon
-          title="MINLP_RESERVED 发布被阻断"
+          title="MINLP 发布被阻断"
           description="当前模型被识别为 MINLP，平台当前未开放生产级 MINLP 求解。请改用 McCormick、1D/2D PWL 等线性化策略。"
         />
       )}
@@ -259,7 +261,7 @@ export function Step5ReviewPublish({
             showIcon
             type={hasBlockingPwl2dScale ? 'error' : 'warning'}
             title={hasBlockingPwl2dScale ? '二维分段线性函数规模过大' : '二维分段线性函数会提升 MILP 复杂度'}
-            description="triangulated_milp_exact 会为每个索引点和三角形引入二进制选择变量。默认展开规模阈值为 4000。"
+            description="三角剖分精确 MILP 策略会为每个索引点和三角形引入二进制选择变量。默认展开规模阈值为 4000。"
           />
           <Descriptions className="section-gap" size="small" column={3} items={[
             { key: 'count', label: '二维函数组件数量', children: pwl2dRows.length },
@@ -272,10 +274,10 @@ export function Step5ReviewPublish({
             rowKey="key"
             dataSource={pwl2dRows}
             columns={[
-              { title: 'function_asset_id', dataIndex: 'function_asset_id' },
-              { title: 'triangle_count', dataIndex: 'triangle_count' },
+              { title: '函数资产编号', dataIndex: 'function_asset_id' },
+              { title: '三角形数量', dataIndex: 'triangle_count' },
               { title: '展开规模估算', dataIndex: 'expanded_size' },
-              { title: '求解策略', dataIndex: 'solve_strategy' },
+              { title: '求解策略', dataIndex: 'solve_strategy', render: modelSolveStrategyLabel },
               { title: '风险', dataIndex: 'risk' },
             ]}
           />
@@ -297,11 +299,11 @@ export function Step5ReviewPublish({
             rowKey={row => `${row.source}-${row.nonlinear_type}-${row.expression}`}
             dataSource={nonlinearReport.relationships}
             columns={[
-              { title: '类型', dataIndex: 'nonlinear_type' },
+              { title: '类型', dataIndex: 'nonlinear_type', render: modelNonlinearTypeLabel },
               { title: '变量', render: (_, row) => row.involved_variables.join(', ') || '-' },
               { title: '是否已转换', render: (_, row) => row.converted ? <Tag color="green">已转换</Tag> : <Tag color={row.blocking ? 'red' : 'orange'}>未转换</Tag> },
-              { title: '求解器支持', render: (_, row) => row.supported_by_current_solver ? <Tag color="green">支持</Tag> : <Tag color="red">不支持</Tag> },
-              { title: '推荐策略', render: (_, row) => row.recommended_strategy.map(item => <Tag key={item}>{item}</Tag>) },
+              { title: '求解器支持', render: (_, row) => row.supported_by_current_solver || supportsNativeNlp && ['bilinear', 'division', 'quadratic', 'high_order_power', 'general_nonlinear_function'].includes(row.nonlinear_type) ? <Tag color="green">支持</Tag> : <Tag color="red">不支持</Tag> },
+              { title: '推荐策略', render: (_, row) => row.recommended_strategy.map(item => <Tag key={item}>{modelSolveStrategyLabel(item)}</Tag>) },
               { title: '提示', dataIndex: 'message' },
             ]}
           />
@@ -313,9 +315,9 @@ export function Step5ReviewPublish({
           key: 'publish-debug',
           label: '高级调试',
           children: (
-            <Card title="dry-run / 发布载荷预览">
+            <Card title="试运行与发布内容预览">
               <Descriptions size="small" column={4} items={[
-                { key: 'mode', label: '建模模式', children: draft.basic_info.builder_mode },
+                { key: 'mode', label: '建模模式', children: modelBuildModeLabel(draft.basic_info.builder_mode) },
                 { key: 'solver', label: '求解器', children: draft.basic_info.solver },
                 { key: 'generic', label: '通用模型结构', children: draft.advanced.generic_spec ? <Tag color="green">已生成</Tag> : <Tag color="orange">未生成</Tag> },
                 { key: 'params', label: '运行参数', children: Object.keys(draft.runtime_parameters).length },
@@ -325,24 +327,30 @@ export function Step5ReviewPublish({
           ),
         }]}
       />
-      {testResult && (
+      <Card title="测试运行" className="section-gap review-test-section" data-section-key="test">
+        <Typography.Paragraph type="secondary">保存当前配置后执行后端测试，检查模型结构与求解结果。求解运行设置用于本次测试及后续模型运行。</Typography.Paragraph>
+        {onChange && <SolverRunSettings value={draft.advanced.solver_config} disabled={pending} onChange={solver_config => onChange({ ...draft, advanced: { ...draft.advanced, solver_config } })} />}
+        <Space className="review-test-actions" wrap>
+          <Button data-testid="model-test-run-button" onClick={runTest} disabled={publishBlocked || pending} loading={pending}>测试运行</Button>
+          {publishBlocked && <Typography.Text type="secondary">不可发布原因：{publishBlockReason}</Typography.Text>}
+        </Space>
+      {Boolean(testResult) && (
         <Card title="测试运行结果" className="section-gap">
           <Descriptions size="small" column={3} items={[
             { key: 'status', label: '模型状态', children: (testResult as ModelAsset).status === 'trial' ? '试运行' : (testResult as ModelAsset).status || '-' },
             { key: 'structure', label: '结构校验', children: statusOf((dryRun as Record<string, unknown> | undefined)?.structure_check) },
-            { key: 'solver', label: '求解器 dry-run', children: statusOf((dryRun as Record<string, unknown> | undefined)?.solver_check) },
+            { key: 'solver', label: '求解器试运行', children: statusOf((dryRun as Record<string, unknown> | undefined)?.solver_check) },
           ]} />
           <JsonViewer value={testResult} />
         </Card>
       )}
-      <Space className="section-gap" wrap>
-        <Button data-testid="model-test-run-button" onClick={runTest} disabled={publishBlocked || pending} loading={pending}>测试运行</Button>
-        {publishBlocked && (
-          <Typography.Text type="secondary">
-            不可发布原因：{publishBlockReason}
-          </Typography.Text>
-        )}
-      </Space>
+      </Card>
+      <Card title="发布操作" className="section-gap" data-section-key="publish">
+        <Typography.Paragraph>
+          {publishBlocked ? publishBlockReason : error ? '后端测试未通过，请修复后重新测试。' : testRevisionState === 'current' ? '当前版本已完成后端测试，请核对测试结果后发布。' : testRevisionState === 'outdated' ? '模型已修改，请重新保存并测试当前版本。' : '本地检查已通过，请先完成当前版本的后端测试。'}
+        </Typography.Paragraph>
+        <Typography.Text type="secondary">通过检查和测试后，使用底部操作栏的“发布模型”完成发布。</Typography.Text>
+      </Card>
     </>
   );
 }

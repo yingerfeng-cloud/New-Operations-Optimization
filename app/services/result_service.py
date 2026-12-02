@@ -16,7 +16,12 @@ class ResultService:
             raise HTTPException(status_code=404, detail="Task not found")
         if task.status != "SUCCESS" and not task.result:
             raise HTTPException(status_code=409, detail=f"Task is not completed: {task.status}")
-        return apply_result_presentation(task.result or {})
+        from app.services.task_report import metric_rows
+        result = apply_result_presentation(task.result or {})
+        semantic = task.request.payload.get("semantic_spec") or {}
+        result["metric_definitions"] = metric_rows(result, semantic.get("template_code") or semantic.get("model_code") or result.get("model_code"))
+        result["time_axis"] = task.request.payload.get("time_axis")
+        return result
 
     def list_results(self) -> list[dict[str, Any]]:
         with STORE.lock:
@@ -36,6 +41,12 @@ class ResultService:
                     value = payload.get(key)
                     if value is not None:
                         row[key] = value
+                if payload.get("metrics"):
+                    from app.services.task_report import metric_rows
+                    origin = STORE.tasks.get(job_id)
+                    semantic = (origin.request.payload.get("semantic_spec") or {}) if origin else {}
+                    definitions = metric_rows(payload, semantic.get("template_code") or payload.get("model_code"))
+                    row["objective_unit"] = next((m["unit"] for m in definitions if m["key"] == "objective_value"), None)
                 finished_at = payload.get("finished_at") or row.get("finished_at") or ""
                 rows.append((str(finished_at), {"job_id": job_id, "task_id": job_id, **row}))
             rows.sort(key=lambda item: (item[0], item[1]["job_id"]), reverse=True)

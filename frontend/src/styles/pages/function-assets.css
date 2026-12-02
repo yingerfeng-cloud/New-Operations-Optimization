@@ -1,0 +1,30 @@
+/* Function asset drawers: one scroll area, fixed actions, readable metadata. */
+:root .function-asset-drawer .ant-drawer-body { padding: 16px 24px 24px; scrollbar-gutter: stable; }
+:root .function-asset-drawer .ant-drawer-footer { flex-shrink: 0; padding: 12px 24px; background: #fff; }
+.function-asset-actions { display: flex; justify-content: flex-end; width: 100%; }
+:root .function-asset-drawer .ant-descriptions-item-label { white-space: nowrap; }
+:root .function-asset-summary .ant-descriptions-item-label { width: 108px; min-width: 108px; white-space: nowrap; }
+:root .function-asset-summary .ant-descriptions-item-content { overflow-wrap: anywhere; }
+:root .function-asset-form > .ant-row .ant-form-item { margin-bottom: 12px; }
+:root .function-asset-form > .ant-row > .ant-col:last-child .ant-form-item { margin-bottom: 0; }
+:root .function-asset-disclosure { border: 0; border-radius: 0; background: transparent; }
+:root .function-asset-disclosure > .ant-collapse-item { border: 0; }
+:root .function-asset-disclosure .ant-collapse-header { padding: 10px 0 !important; }
+:root .function-asset-disclosure .ant-collapse-content,
+:root .function-asset-disclosure .ant-collapse-body { border: 0; background: transparent; }
+:root .function-asset-disclosure .ant-collapse-content-box,
+:root .function-asset-disclosure .ant-collapse-body { padding: 0 0 12px !important; }
+:root .function-json-field.ant-form-item { margin: 0; }
+.function-json-field textarea,
+.function-debug-json { font: 13px/1.6 var(--font-mono, monospace); }
+.function-debug-json { max-height: 320px; margin: 0; padding: 12px; overflow: auto; white-space: pre; background: #f6f8fc; border-radius: 8px; }
+:root .function-reference-table .ant-table-cell { white-space: nowrap; }
+
+/* The filter controls already have spacing; no extra divider or table offset. */
+:root .component-filter-bar { padding: 0; border-bottom: 0; }
+:root .component-list-table { margin-top: 0; }
+
+@media (max-width: 600px) {
+  :root .function-asset-drawer .ant-drawer-body { padding: 14px; }
+  :root .function-asset-drawer .ant-drawer-footer { padding: 12px 14px; }
+}

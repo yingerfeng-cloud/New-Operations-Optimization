@@ -2367,6 +2367,11 @@
 
 :root .ant-input-affix-wrapper > input.ant-input {
   min-height: 0;
+  /* The wrapper owns the border and focus ring for icon/clearable inputs. */
+  border: 0;
+  border-radius: 0 !important;
+  outline: none;
+  box-shadow: none !important;
 }
 
 :root .ant-select-single .ant-select-selector {

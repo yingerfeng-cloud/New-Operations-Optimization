@@ -54,7 +54,7 @@ def list_models() -> list[ModelView]:
 
 @router.get("/models/{model_id}", response_model=ModelView)
 def get_model(model_id: str) -> ModelView:
-    return model_service.get_model(model_id)
+    return model_service.get_editor_model(model_id)
 
 
 @router.put("/models/{model_id}", response_model=ModelView)

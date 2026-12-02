@@ -38,10 +38,11 @@ export function MetricCard({
   return <div className={`metric-card-v2 metric-card-${tone}`}>{body}</div>;
 }
 
-export function FilterBar({ children, onReset }: { children: ReactNode; onReset?: () => void }) {
+export function FilterBar({ children, onReset, actions }: { children: ReactNode; onReset?: () => void; actions?: ReactNode }) {
   return (
     <div className="filter-bar">
       <Space wrap size={10}>{children}</Space>
+      {actions && <div className="filter-bar-actions">{actions}</div>}
       {onReset && <Button onClick={onReset}>重置</Button>}
     </div>
   );

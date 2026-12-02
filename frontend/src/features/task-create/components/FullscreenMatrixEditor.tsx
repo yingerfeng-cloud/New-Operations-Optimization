@@ -1,4 +1,5 @@
-import { Button, InputNumber, Modal, Select, Space, Table } from 'antd';
+import { Button, InputNumber, Modal, Select, Space } from 'antd';
+import { ResizableTable as Table } from '../../../components/ResizableTable';
 import { useEffect, useMemo, useState } from 'react';
 import type { RuntimeField } from '../../time-dimension';
 import { ParameterBatchPasteModal } from './ParameterBatchPasteModal';

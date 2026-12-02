@@ -7,7 +7,7 @@ from fastapi import HTTPException
 
 from app.schemas.model import ModelPackage
 from app.schemas.time_dimension import TimeDimensionConfig, validate_time_dimension_contract, validate_time_dimension_mode_fields
-from app.services.time_dimension_service import resolve_state_time_set
+from app.services.time_dimension_service import fixed_time_contract, resolve_state_time_set, validate_fixed_time_inputs
 from app.model_dimensions import extract_dimensions
 
 
@@ -186,7 +186,8 @@ def normalize_model_time_dimension_contract(model: ModelPackage) -> ModelPackage
         _validate_explicit_config(explicit)
     else:
         raw = _clean_incompatible_mode_fields(raw)
-    config = _normalized_config(raw, available_sets=_available_set_names(semantic, component, generic))
+    config = _normalized_config(fixed_time_contract(raw, semantic), available_sets=_available_set_names(semantic, component, generic))
+    validate_fixed_time_inputs(config, model.parameters or {})
     ui_metadata = deepcopy(model.ui_metadata or {})
     ui_metadata["time_dimension"] = deepcopy(config)
     draft["time_dimension"] = deepcopy(config)

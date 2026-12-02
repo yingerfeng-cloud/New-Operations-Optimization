@@ -1,6 +1,7 @@
 import { ContextNote } from '../../../components/ContextNote';
 import { effective1dStrategy } from '../utils/functionStrategy';
-import { Alert, Button, Card, Descriptions, Empty, Form, Input, Modal, Popover, Select, Space, Table, Tag, Tooltip, Typography, message } from 'antd';
+import { Alert, Button, Card, Descriptions, Empty, Form, Input, Modal, Popover, Select, Space, Tag, Tooltip, Typography, message } from 'antd';
+import { ResizableTable as Table } from '../../../components/ResizableTable';
 import { useEffect, useState } from 'react';
 import { Collapse } from 'antd';
 import { useQuery } from '@tanstack/react-query';
@@ -16,6 +17,7 @@ import { FormulaManagementPanel } from '../../formula-editor/FormulaManagementPa
 import { compileFormulaAuthoritatively, isAuthoritativeArtifactCurrent, type AuthoritativeCompileContext } from '../../formula-editor/authoritativeCompilation';
 import { composeAuthoritativeGenericSpec } from '../utils/composeAuthoritativeGenericSpec';
 import { markFormulaApplied, markFormulaCompiled, markFormulaSaved } from '../../formula-editor/formulaVersioning';
+import { modelFormulaStatusLabel, modelSolveStrategyLabel } from '../utils/modelCheckPresentation';
 
 const newFormula = (kind: 'constraint' | 'objective'): FormulaDef => ({
   formula_id: crypto.randomUUID(),
@@ -264,7 +266,7 @@ export function Step3MathExpansion({ draft, onChange }: { draft: ModelDraft; onC
     ? (functionAssets.data || []).filter(asset => asset.function_type === targetMappingType)
     : (functionAssets.data || []);
   const legacyDisplayOnlyStrategy = selectedStrategy === 'display_only'
-    ? [{ value: 'display_only', label: 'display_only - 仅展示（不可用于求解）', disabled: true }]
+    ? [{ value: 'display_only', label: '仅展示（不可用于求解）', disabled: true }]
     : [];
   const componentVariables = componentDefinitionRows(draft, 'variables');
   const componentDerivedParameters = componentDefinitionRows(draft, 'derived_parameters');
@@ -363,7 +365,7 @@ export function Step3MathExpansion({ draft, onChange }: { draft: ModelDraft; onC
       const appliedFormulas = formulas.map(formula => (formula.solve_participation || 'solve_active') === 'solve_active' ? markFormulaApplied(formula) : formula);
       setCompileError('');
       onChange({ ...nextDraft, formulas: appliedFormulas, advanced: { ...draft.advanced, generic_spec: spec } });
-      modal.success({ title: 'generic_spec 权威编译成功', content: '最终求解结构仅由后端 compiled fragments 组合生成。' });
+      modal.success({ title: '通用模型结构权威编译成功', content: '最终求解结构由后端编译片段组合生成。' });
     } catch (error) {
       const text = String(error);
       setCompileError(text);
@@ -549,7 +551,7 @@ export function Step3MathExpansion({ draft, onChange }: { draft: ModelDraft; onC
     }
     const selectedAsset = (functionAssets.data || []).find(asset => asset.function_id === values.function_asset_id);
     if (!selectedAsset || selectedAsset.validation_status === 'invalid') {
-      message.error('请选择校验状态为“有效”或“有警告”的函数/曲线资产（valid 或 warning）。');
+      message.error('请选择校验状态为“有效”或“有警告”的函数或曲线资产。');
       return;
     }
     if (isDisplayOnlyAsset(selectedAsset)) {
@@ -625,7 +627,7 @@ export function Step3MathExpansion({ draft, onChange }: { draft: ModelDraft; onC
         <Descriptions size="small" column={3} items={[
           { key: 'type', label: '构件类型', children: componentType(component) },
           { key: 'asset', label: '函数资产', children: String(component.function_asset_id || '-') },
-          { key: 'strategy', label: '求解策略', children: String(component.solve_strategy || '-') },
+          { key: 'strategy', label: '求解策略', children: modelSolveStrategyLabel(String(component.solve_strategy || '-')) },
           { key: 'x', label: '输入 x', children: String(component.x || '-') },
           { key: 'y', label: functionMappingType(component) === 'piecewise_2d' ? '输入 y' : '输出 y', children: String(component.y || '-') },
           { key: 'z', label: '输出 z', children: String(component.z || '-') },
@@ -633,7 +635,7 @@ export function Step3MathExpansion({ draft, onChange }: { draft: ModelDraft; onC
           { key: 'dependencies', label: '依赖项', children: Array.isArray(component.dependencies) && component.dependencies.length ? component.dependencies.join(', ') : '-' },
         ]} />
         {component.solve_strategy === 'convex_hull_lp_approx' && (
-          <Alert className="section-gap compact-step-note" type="warning" showIcon title="convex_hull_lp_approx 非精确近似" description="该策略不是一般二维曲面的精确表达，只适用于凸包近似或特定凸/凹函数边界。" />
+          <Alert className="section-gap compact-step-note" type="warning" showIcon title="凸包 LP 非精确近似" description="该策略不是一般二维曲面的精确表达，只适用于凸包近似或特定凸/凹函数边界。" />
         )}
         {generatedConstraints.length ? (
           <Table className="section-gap" size="small" pagination={false} rowKey={stableRowKey} dataSource={generatedConstraints} columns={[{ title: '约束', dataIndex: 'name' }, { title: '公式', render: (_, row) => <FormulaDisplay row={row} /> }]} />
@@ -709,7 +711,7 @@ export function Step3MathExpansion({ draft, onChange }: { draft: ModelDraft; onC
                 { key: 'asset', label: '函数资产', children: String(component.function_asset_id) },
                 { key: 'x', label: '输入 x', children: String(component.x || '-') },
                 { key: 'y', label: functionMappingType(component) === 'piecewise_2d' ? '输入 y' : '输出 y', children: String(component.y || '-') },
-                { key: 'strategy', label: '求解策略', children: String(component.solve_strategy || '-') },
+                { key: 'strategy', label: '求解策略', children: modelSolveStrategyLabel(String(component.solve_strategy || '-')) },
               ]} />
             )}
             {generatedConstraints.length ? (
@@ -731,7 +733,7 @@ export function Step3MathExpansion({ draft, onChange }: { draft: ModelDraft; onC
             ) : <Typography.Paragraph className="component-output-empty" type="secondary">参数绑定：0（当前组件没有需要绑定的参数）</Typography.Paragraph>}
           </Card>
         );
-      }) : <Card><Alert type="warning" title="尚未选择组件" description="组件化 Builder 需要组件清单后才能展示生成约束、目标项、依赖和参数绑定。" /></Card>}
+      }) : <Card><Alert type="warning" title="尚未选择组件" description="组件化建模需要组件清单后才能展示生成约束、目标项、依赖和参数绑定。" /></Card>}
     </Space>
   );
 
@@ -853,7 +855,7 @@ export function Step3MathExpansion({ draft, onChange }: { draft: ModelDraft; onC
               className="section-gap compact-step-note"
               type="warning"
               showIcon
-              title="convex_hull_lp_approx 非精确近似"
+              title="凸包 LP 非精确近似"
               description="该策略不是一般二维曲面的精确表达，只适用于凸包近似或特定凸/凹函数边界。"
             />
           )}
@@ -925,12 +927,12 @@ export function Step3MathExpansion({ draft, onChange }: { draft: ModelDraft; onC
           <Form.Item name="solve_strategy" label="求解策略" rules={[{ required: true }]}>
             <Select options={effectiveMappingType === 'piecewise_2d' ? [
               ...legacyDisplayOnlyStrategy,
-              { value: 'triangulated_milp_exact', label: 'triangulated_milp_exact - MILP 精确三角剖分' },
-              { value: 'convex_hull_lp_approx', label: 'convex_hull_lp_approx - LP 近似，非精确' },
+              { value: 'triangulated_milp_exact', label: '三角剖分精确 MILP' },
+              { value: 'convex_hull_lp_approx', label: '凸包 LP 近似（非精确）' },
             ] : [
               ...legacyDisplayOnlyStrategy,
-              { value: 'segment_binary', label: 'segment_binary - 严格分段 MILP，可发布' },
-              { value: 'sos2', label: 'sos2 - 严格相邻分段（HiGHS 等价 MILP）' },
+              { value: 'segment_binary', label: '严格分段 MILP（可发布）' },
+              { value: 'sos2', label: 'SOS2 严格相邻分段（HiGHS 等价 MILP）' },
             ]} />
           </Form.Item>
           <Form.Item name="constraint_id" label="约束名称" rules={[{ required: true }]}>
@@ -959,7 +961,7 @@ export function Step3MathExpansion({ draft, onChange }: { draft: ModelDraft; onC
             <Select
               aria-label="目标模式"
               value={draft.objective?.mode || (draft.objective?.type === 'weighted_sum' ? 'weighted_sum' : 'single')}
-              options={[{ value: 'single', label: 'single 单目标' }, { value: 'weighted_sum', label: 'weighted_sum 加权和' }]}
+              options={[{ value: 'single', label: '单目标' }, { value: 'weighted_sum', label: '加权和' }]}
               onChange={mode => onChange({ ...draft, objective: { ...(draft.objective || {}), mode, type: mode }, advanced: { ...draft.advanced, generic_spec: undefined } })}
             />
           </div>
@@ -968,7 +970,7 @@ export function Step3MathExpansion({ draft, onChange }: { draft: ModelDraft; onC
             <Select
               aria-label="全局目标方向"
               value={draft.objective?.global_direction || (draft.objective?.sense === 'maximize' ? 'maximize' : 'minimize')}
-              options={[{ value: 'minimize', label: 'minimize' }, { value: 'maximize', label: 'maximize' }]}
+              options={[{ value: 'minimize', label: '最小化' }, { value: 'maximize', label: '最大化' }]}
               onChange={global_direction => onChange({ ...draft, objective: { ...(draft.objective || {}), global_direction, sense: global_direction }, advanced: { ...draft.advanced, generic_spec: undefined } })}
             />
           </div>
@@ -980,7 +982,7 @@ export function Step3MathExpansion({ draft, onChange }: { draft: ModelDraft; onC
               const sign = item.objective_direction === global ? 1 : -1;
               const mode = draft.objective?.mode || (draft.objective?.type === 'weighted_sum' ? 'weighted_sum' : 'single');
               const weight = mode === 'weighted_sum' ? item.weight : 1;
-              return `${sign < 0 ? '-' : '+'}${String(weight ?? '未填')} × ${item.name}（${item.objective_direction || '方向未填'}）`;
+              return `${sign < 0 ? '-' : '+'}${String(weight ?? '未填')} × ${item.name}（${item.objective_direction === 'minimize' ? '最小化' : item.objective_direction === 'maximize' ? '最大化' : '方向未填'}）`;
             }).join('；') || '尚未配置参与求解的目标'}
           />
         </div>
@@ -1053,7 +1055,7 @@ export function Step3MathExpansion({ draft, onChange }: { draft: ModelDraft; onC
                     {draft.formulas.length ? draft.formulas.map(f => (
                       <div className="formula-row" key={f.formula_id}>
                         <div>
-                          <Space wrap><Tag color={f.kind === 'objective' ? 'purple' : 'blue'}>{f.kind === 'objective' ? '目标' : '约束'}</Tag><Typography.Text strong>{f.name}</Typography.Text><Tag color={f.compile_status === 'ready' ? 'green' : 'orange'}>{f.compile_status}</Tag></Space>
+                          <Space wrap><Tag color={f.kind === 'objective' ? 'purple' : 'blue'}>{f.kind === 'objective' ? '目标' : '约束'}</Tag><Typography.Text strong>{f.name}</Typography.Text><Tag color={f.compile_status === 'ready' ? 'green' : 'orange'}>{modelFormulaStatusLabel(f.compile_status)}</Tag></Space>
                           <FormulaDisplay row={f as unknown as Record<string, unknown>} />
                         </div>
                         <Button onClick={() => setEditing(f)}>编辑</Button>
@@ -1062,7 +1064,7 @@ export function Step3MathExpansion({ draft, onChange }: { draft: ModelDraft; onC
                   </div>
                 </div>
               </div>
-              {draft.advanced.generic_spec && <Card className="section-gap" title="generic_spec 预览"><JsonViewer value={draft.advanced.generic_spec} /></Card>}
+              {draft.advanced.generic_spec && <Card className="section-gap" title="通用模型结构预览"><JsonViewer value={draft.advanced.generic_spec} /></Card>}
             </>
           ),
         }]}

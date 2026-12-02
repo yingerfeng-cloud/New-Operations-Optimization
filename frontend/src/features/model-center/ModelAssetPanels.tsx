@@ -1,5 +1,6 @@
 import { ContextNote } from '../../components/ContextNote';
-import { Alert, Card, Descriptions, Empty, Space, Table, Tag, Tooltip } from 'antd';
+import { Alert, Card, Descriptions, Empty, Space, Tag, Tooltip } from 'antd';
+import { ResizableTable as Table } from '../../components/ResizableTable';
 import type { ReactNode } from 'react';
 import { JsonViewer } from '../../components/JsonViewer';
 import { StatusTag } from '../../components/StatusTag';

@@ -1,0 +1,159 @@
+{
+  "base": "http://127.0.0.1:18000",
+  "sourceModel": "MODEL-POWER-RETAIL-DA-SPOT-BIDDING-V1",
+  "checks": [
+    {
+      "width": 1280,
+      "scenario": "cascade_hydro_day_ahead",
+      "modelIds": [
+        "MODEL-POWER-CASCADE-HYDRO-DISPATCH",
+        "MODEL-POWER-CASCADE-HYDRO-DISPATCH-V1",
+        "MODEL-POWER-NONLINEAR-HYDRO-POWER-DEMO"
+      ]
+    },
+    {
+      "width": 1280,
+      "expressions": [
+        {
+          "length": 378,
+          "lines": 13.366608796296296,
+          "overflow": 0,
+          "whiteSpace": "pre-wrap"
+        },
+        {
+          "length": 193,
+          "lines": 7.3683449074074066,
+          "overflow": 0,
+          "whiteSpace": "pre-wrap"
+        },
+        {
+          "length": 26,
+          "lines": 1.3700810185185184,
+          "overflow": 0,
+          "whiteSpace": "pre-wrap"
+        },
+        {
+          "length": 108,
+          "lines": 4.369212962962963,
+          "overflow": 0,
+          "whiteSpace": "pre-wrap"
+        },
+        {
+          "length": 40,
+          "lines": 2.3697916666666665,
+          "overflow": 0,
+          "whiteSpace": "pre-wrap"
+        },
+        {
+          "length": 49,
+          "lines": 2.3697916666666665,
+          "overflow": 0,
+          "whiteSpace": "pre-wrap"
+        },
+        {
+          "length": 39,
+          "lines": 2.3697916666666665,
+          "overflow": 0,
+          "whiteSpace": "pre-wrap"
+        },
+        {
+          "length": 75,
+          "lines": 3.3695023148148144,
+          "overflow": 0,
+          "whiteSpace": "pre-wrap"
+        },
+        {
+          "length": 81,
+          "lines": 3.3695023148148144,
+          "overflow": 0,
+          "whiteSpace": "pre-wrap"
+        }
+      ]
+    },
+    {
+      "width": 1280,
+      "reviewTargets": 5,
+      "validationSeparateFromRunSettings": true
+    },
+    {
+      "width": 1920,
+      "scenario": "cascade_hydro_day_ahead",
+      "modelIds": [
+        "MODEL-POWER-CASCADE-HYDRO-DISPATCH",
+        "MODEL-POWER-CASCADE-HYDRO-DISPATCH-V1",
+        "MODEL-POWER-NONLINEAR-HYDRO-POWER-DEMO"
+      ]
+    },
+    {
+      "width": 1920,
+      "expressions": [
+        {
+          "length": 378,
+          "lines": 5.368923611111111,
+          "overflow": 0,
+          "whiteSpace": "pre-wrap"
+        },
+        {
+          "length": 193,
+          "lines": 2.3697916666666665,
+          "overflow": 0,
+          "whiteSpace": "pre-wrap"
+        },
+        {
+          "length": 26,
+          "lines": 1.3700810185185184,
+          "overflow": 0,
+          "whiteSpace": "pre-wrap"
+        },
+        {
+          "length": 108,
+          "lines": 2.3697916666666665,
+          "overflow": 0,
+          "whiteSpace": "pre-wrap"
+        },
+        {
+          "length": 40,
+          "lines": 1.3700810185185184,
+          "overflow": 0,
+          "whiteSpace": "pre-wrap"
+        },
+        {
+          "length": 49,
+          "lines": 1.3700810185185184,
+          "overflow": 0,
+          "whiteSpace": "pre-wrap"
+        },
+        {
+          "length": 39,
+          "lines": 1.3700810185185184,
+          "overflow": 0,
+          "whiteSpace": "pre-wrap"
+        },
+        {
+          "length": 75,
+          "lines": 1.3700810185185184,
+          "overflow": 0,
+          "whiteSpace": "pre-wrap"
+        },
+        {
+          "length": 81,
+          "lines": 1.3700810185185184,
+          "overflow": 0,
+          "whiteSpace": "pre-wrap"
+        }
+      ]
+    },
+    {
+      "width": 1920,
+      "reviewTargets": 5,
+      "validationSeparateFromRunSettings": true
+    },
+    {
+      "delayedHealthProbe": true,
+      "noInitialWarning": true,
+      "reusedFreshHealthResult": true
+    }
+  ],
+  "writes": [],
+  "errors": []
+}

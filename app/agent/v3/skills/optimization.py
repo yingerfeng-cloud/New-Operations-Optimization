@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import copy
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict
@@ -25,7 +25,7 @@ class OptimizationRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    pass
+    action: Literal["prepare"] = "prepare"
 
 
 class OptimizationTaskEngine:
@@ -204,7 +204,9 @@ def register_optimization_tool(registry: ToolRegistry) -> None:
                 "Create or continue the conversation's current operations-research task. You MUST call this when the "
                 "user asks to create, run, continue, or modify an optimization, scheduling, dispatch, allocation, "
                 "or planning task, even when required parameters are missing, and when the user supplies data for "
-                "that task. Task identity, Skill routing, and the exact user message are bound by the runtime; "
+                "that task. This tool opens a draft and checks its inputs. Solving requires separate user approval. "
+                "Call it for a request to prepare a task and wait, including '先不要执行求解'. "
+                "Task identity, Skill routing, and the exact user message are bound by the runtime; "
                 "never invent IDs, Skill names, or copy parameter values into arguments."
             ),
             argument_model=OptimizationRequest,

@@ -22,6 +22,7 @@ from app.model_components.lifecycle import (
 )
 from app.model_draft import finalize_model_draft, normalize_component_model_package, normalize_generic_model_package
 from app.problem_type_diagnosis import (
+    infer_problem_type_from_generic_spec,
     infer_problem_type_from_component_spec,
     infer_problem_type_from_draft,
     validate_problem_type_override,
@@ -30,6 +31,7 @@ from app.schemas.model import AssetPackage, AssetView, ModelPackage, ModelView
 from app.semantic.semantic_validator import RuntimeParameterValidator
 from app.services.function_asset_service import get_function_asset, validate_function_asset
 from app.services.model_time_dimension_service import normalize_model_time_dimension_contract, validate_model_time_dimension_contract
+from app.services.time_dimension_service import model_time_metadata
 from app.services.model_set_reference_validator import validate_set_references
 from app.services.model_version_service import model_version_service
 from app.solvers.solver_router import solver_router
@@ -108,6 +110,16 @@ class ModelService:
         if not model:
             raise HTTPException(status_code=404, detail="Model not found")
         return model
+
+    def get_editor_model(self, model_id: str) -> ModelView:
+        model = self.get_model(model_id)
+        draft = model.model_draft or {}
+        diagnosis = draft.get("problem_type_diagnosis") or {}
+        if model.build_mode in {"template_based", "domain_builder"} and draft and not diagnosis.get("native_builder"):
+            diagnosis = self._diagnose_problem_type(model)
+            if diagnosis.get("native_builder"):
+                draft = {**draft, "inferred_problem_type": diagnosis["inferred_problem_type"], "problem_type_diagnosis": diagnosis}
+        return model.model_copy(update={"model_draft": draft, "ui_metadata": model_time_metadata(model)})
 
     def update_model(self, model_id: str, model: ModelPackage, *, expected_content_hash: str | None = None) -> ModelView:
         with STORE.lock:
@@ -401,7 +413,7 @@ class ModelService:
         return {"id": model_id, "status": "deleted"}
 
     def copy_model(self, model_id: str) -> ModelView:
-        model = self.get_model(model_id)
+        model = self.get_editor_model(model_id)
         from app.services.function_dependencies import dependency_snapshots
         dependency_snapshots(model, require_pinned=bool(model.published_at))
         copied = ModelPackage(**model.model_dump(exclude={
@@ -410,7 +422,6 @@ class ModelService:
             "content_hash", "tested_content_hash", "tested_model_id", "validation_warnings",
             "dry_run_result",
         }))
-        new_code = self._custom_model_code(model)
         copied.name = f"{model.name}-copy"
         copied.version = f"{model.version}-copy"
         copied.status = "developing"
@@ -428,9 +439,14 @@ class ModelService:
                 "managed_default_template", "managed_template_version", "function_update", "component_update",
             }
         }
+        self.assign_copy_code(copied, self._template_code(model))
+        return self.create_model(copied, inherited_dependencies=deepcopy(model.function_dependencies), inherited_components=deepcopy(model.component_dependencies))
+
+    def assign_copy_code(self, copied: ModelPackage, source_template: str | None) -> None:
+        new_code = self._custom_model_code(copied)
         copied.template_id = new_code
-        if copied.build_mode in {"template_based", "domain_builder"}:
-            copied.semantic_spec["template_code"] = self._template_code(model)
+        if source_template:
+            copied.semantic_spec["template_code"] = source_template
         self._replace_model_code(copied.semantic_spec, new_code)
         self._replace_model_code(copied.component_spec, new_code)
         nested_component = (copied.semantic_spec or {}).get("component_spec")
@@ -439,10 +455,11 @@ class ModelService:
         draft_basic = (copied.model_draft or {}).get("basic_info")
         if isinstance(draft_basic, dict):
             draft_basic["model_code"] = new_code
+            if source_template:
+                draft_basic["template_code"] = source_template
         draft_advanced_component = ((copied.model_draft or {}).get("advanced") or {}).get("component_spec")
         if isinstance(draft_advanced_component, dict):
             self._replace_model_code(draft_advanced_component, new_code)
-        return self.create_model(copied, inherited_dependencies=deepcopy(model.function_dependencies), inherited_components=deepcopy(model.component_dependencies))
 
     def find_model_by_code(self, model_code: str) -> ModelView:
         return self.resolve_model(model_code=model_code)
@@ -723,13 +740,13 @@ class ModelService:
     def _is_managed_default(self, model: ModelPackage | ModelView) -> bool:
         return bool((model.ui_metadata or {}).get("managed_default_template")) and str(model.model_family_id or "").startswith("builtin:") and not model.supersedes_model_id
 
-    def _custom_model_code(self, model: ModelView) -> str:
+    def _custom_model_code(self, model: ModelPackage | ModelView) -> str:
         semantic = model.semantic_spec or {}
         component = model.component_spec or {}
         base = str(semantic.get("model_code") or component.get("model_code") or model.template_id or model.id)
         if "_custom_" in base:
             base = base.split("_custom_", 1)[0]
-        return f"{base}_custom_{uuid.uuid4().hex[:4]}"
+        return f"{base}_custom_{uuid.uuid4().hex}"
 
     def _replace_model_code(self, spec: dict[str, Any], new_code: str) -> None:
         if not spec:
@@ -750,7 +767,7 @@ class ModelService:
             "inferred_problem_type": (model.model_draft or {}).get("inferred_problem_type") or (model.component_spec or {}).get("inferred_problem_type"),
             "problem_type_diagnosis": (model.model_draft or {}).get("problem_type_diagnosis") or (model.component_spec or {}).get("problem_type_diagnosis") or {},
             "component_schema": model.component_schema,
-            "ui_metadata": model.ui_metadata,
+            "ui_metadata": model_time_metadata(model),
             "semantic_schema": model.semantic_spec,
             "parameter_schema": self._runtime_parameter_schema(model),
             "input_contract": model.input_contract,
@@ -759,7 +776,7 @@ class ModelService:
 
     def asset_detail(self, model_id: str) -> dict[str, Any]:
         from app.services.invocation_service import invocation_service
-        model = self.get_model(model_id)
+        model = self.get_editor_model(model_id)
         invocations = []
         with STORE.lock:
             records = list(STORE.invocations.values())
@@ -860,7 +877,17 @@ class ModelService:
         # Published versions stay immutable during verification runs.
         if model.published_at:
             return model
-        normalized = self._normalize_component_model(ModelPackage.model_validate(model.model_dump()))
+        package = ModelPackage.model_validate(model.model_dump())
+        origin = self._template_code(package)
+        if (origin and package.template_id == origin and package.name.endswith("-clone")
+                and package.version.endswith("-copy") and not package.supersedes_model_id
+                and not self._is_managed_default(package)
+                and any(item.id != model.id and item.is_active_version and not self._is_managed_default(item)
+                        for item in self.find_models_by_code(origin))):
+            # Older template clones shared the built-in code. Retesting binds the
+            # new independent code before the tested content hash is recorded.
+            self.assign_copy_code(package, origin)
+        normalized = self._normalize_component_model(package)
         normalized = self._normalize_generic_formula_model(normalized)
         normalized = self._apply_generalized_top_level_fields(normalized)
         normalized = self._normalize_time_dimension_contract(normalized)
@@ -1155,13 +1182,18 @@ class ModelService:
         return errors
 
     def _diagnose_problem_type(self, model: ModelPackage | ModelView) -> dict[str, Any]:
-        if model.build_mode in {"template_based", "domain_builder"} and self._template_code(model) == "nonlinear_hydro_power_demo":
-            return {"inferred_problem_type": "NLP", "effective_problem_type": "NLP", "requested_problem_type": "NLP",
-                    "recommended_problem_type": "NLP", "recommended_solver": "Ipopt", "solver": "Ipopt",
-                    "solver_supported": True, "publish_valid": True, "warnings": ["NLP 只保证局部求解，需核查初值与边界。"]}
+        if model.build_mode == "generic_linear" and model.generic_spec:
+            return infer_problem_type_from_generic_spec(
+                model.generic_spec, solver_name=model.solver,
+                requested_problem_type=model.model_problem_type or model.problem_type,
+            )
         draft = deepcopy(model.model_draft or {})
         if draft:
             basic = draft.setdefault("basic_info", {})
+            if model.build_mode in {"template_based", "domain_builder"}:
+                basic["builder_mode"] = model.build_mode
+                basic["template_code"] = self._template_code(model)
+                draft["runtime_parameters"] = {**(model.semantic_spec.get("sample_runtime_parameters") or {}), **(draft.get("runtime_parameters") or {}), **model.parameters}
             basic.setdefault("solver", model.solver)
             basic.setdefault("problem_type", model.model_problem_type or model.problem_type)
             return infer_problem_type_from_draft(draft, model.solver)

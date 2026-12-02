@@ -17,9 +17,9 @@ test('configures fixed, free, choice and optional state/labels', () => {
   expect(screen.getByTestId('draft-state').textContent).toContain('"policy":"fixed"');
 
   fireEvent.click(screen.getByText('运行时自由调整'));
-  expect(screen.getByText('最小 horizon')).toBeInTheDocument();
+  expect(screen.getByText('最小时段数')).toBeInTheDocument();
   fireEvent.click(screen.getByText('候选时段切换'));
-  expect(screen.getAllByText('delta_t').length).toBeGreaterThan(0);
+  expect(screen.getByRole('columnheader', { name: '时段长度（小时）' })).toBeInTheDocument();
   expect(screen.getByTestId('draft-state').textContent).toContain('"allowed_horizons":[24,48,96]');
 
   fireEvent.click(screen.getByRole('switch', { name: '使用状态时点集合' }));
@@ -49,7 +49,7 @@ test('offers dimensions alias parameters for data_derived and stores scalar gran
   fireEvent.mouseDown(screen.getByText('选择主时间序列参数'));
   expect(screen.getByRole('option', { name: /load_forecast/ })).toBeInTheDocument();
   expect(screen.getByText('时间粒度（分钟）')).toBeInTheDocument();
-  expect(screen.getByText('delta_t')).toBeInTheDocument();
+  expect(screen.getByText('时段长度（小时）')).toBeInTheDocument();
 });
 
 test('blocks disabling while time dimensions are referenced', () => {

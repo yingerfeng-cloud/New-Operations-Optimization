@@ -1,4 +1,5 @@
-import { Alert, Button, Card, Collapse, Descriptions, Empty, Space, Table, Tag } from 'antd';
+import { Alert, Button, Card, Collapse, Descriptions, Empty, Space, Tag } from 'antd';
+import { ResizableTable as Table } from '../../components/ResizableTable';
 import { JsonViewer } from '../../components/JsonViewer';
 import { StatusTag } from '../../components/StatusTag';
 import type { AgentAnalyzeResponse, AgentConversation, AgentMessage, AgentSkill, AgentStatus } from '../../types/agent';

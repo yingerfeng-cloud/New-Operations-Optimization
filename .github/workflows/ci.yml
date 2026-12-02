@@ -22,7 +22,7 @@ env:
 jobs:
   frontend-quality:
     name: Frontend Typecheck Build Unit
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -52,13 +52,13 @@ jobs:
 
   backend-contract:
     name: Backend Contract
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.13.5'
+          python-version: '3.12'
           cache: pip
       - run: pip install -r requirements.txt
       - uses: actions/setup-node@v4
@@ -70,8 +70,21 @@ jobs:
         working-directory: frontend
       - run: npm run build
         working-directory: frontend
+      - name: Install the release Ipopt solver
+        run: bash scripts/ci_ipopt.sh
       - name: Complete default contract regression (includes iteration contracts)
         run: python -m pytest -q
+      - name: Verify official OpenAI function calling when the repository key is available
+        if: github.event_name == 'push'
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        shell: bash
+        run: |
+          if [[ -n "$OPENAI_API_KEY" ]]; then
+            python scripts/check_openai.py
+          else
+            echo 'OpenAI live check unverified because the repository secret is unset.' >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Audit fixed component formulas
         run: python scripts/audit_component_formulas.py --output reports/component_formula_audit.json
       - name: Upload component formula audit
@@ -85,7 +98,7 @@ jobs:
 
   mock-e2e:
     name: Mock E2E
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -113,13 +126,13 @@ jobs:
 
   iteration-live:
     name: Iteration API Solver Browser
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.13.5'
+          python-version: '3.12'
       - run: pip install -r requirements.txt
       - uses: actions/setup-node@v4
         with:
@@ -170,7 +183,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.13.5'
+          python-version: '3.12'
       - name: Verify test matrix
         run: python scripts/verify_test_matrix.py
       - name: Verify delivery package contracts

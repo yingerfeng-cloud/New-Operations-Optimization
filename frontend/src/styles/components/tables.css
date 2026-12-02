@@ -4,6 +4,14 @@
 .ant-table-tbody > tr:hover > td { background: #f8fafc !important; }
 .ant-table-cell[align="right"] { font-variant-numeric: tabular-nums; }
 
+.resizable-table .ant-table-thead > tr > th { position: relative; }
+.resizable-table .ant-table-measure-row > td { padding: 0 !important; border: 0 !important; height: 0 !important; }
+.table-column-resizer { position: absolute; z-index: 3; top: 0; right: 0; bottom: 0; width: 10px; cursor: col-resize; touch-action: none; user-select: none; }
+.table-column-resizer::after { content: ''; position: absolute; top: 20%; bottom: 20%; right: 3px; width: 2px; border-radius: 1px; background: transparent; }
+.table-column-resizer:hover::after,
+.table-column-resizer:focus-visible::after { background: var(--proto-blue); }
+.table-column-resizer:focus-visible { outline: 2px solid var(--proto-blue); outline-offset: -2px; }
+
 /* Keep dependency revisions readable inside drawers, including narrow screens. */
 .dependency-updates-panel,
 .dependency-updates-panel > .ant-space-item { min-width: 0; max-width: 100%; }

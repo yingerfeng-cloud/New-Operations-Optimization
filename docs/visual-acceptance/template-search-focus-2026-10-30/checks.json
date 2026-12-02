@@ -1,0 +1,23 @@
+{
+  "url": "http://127.0.0.1:18000/models",
+  "checks": [
+    {
+      "width": 1280,
+      "innerBorder": "0px",
+      "innerOutline": "none",
+      "innerShadow": "none",
+      "wrapperBorder": "1px",
+      "wrapperOutline": "solid"
+    },
+    {
+      "width": 1625,
+      "innerBorder": "0px",
+      "innerOutline": "none",
+      "innerShadow": "none",
+      "wrapperBorder": "1px",
+      "wrapperOutline": "solid"
+    }
+  ],
+  "writes": [],
+  "errors": []
+}

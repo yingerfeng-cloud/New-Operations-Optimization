@@ -14,7 +14,7 @@ test('model time-dimension contract flows from creation to task horizon selector
   await expect(page.getByText('时间维度配置')).toBeVisible();
   await page.getByRole('switch', { name: '是否启用时间维度' }).click();
   await page.getByText('候选时段切换', { exact: true }).click();
-  await expect(page.locator('.ant-table-tbody tr')).toHaveCount(3);
+  await expect(page.locator('.ant-table-tbody tr[data-row-key]')).toHaveCount(3);
   await expect(page.locator('.ant-table-tbody input[value="24"]')).toBeVisible();
   await expect(page.locator('.ant-table-tbody input[value="48"]')).toBeVisible();
   await expect(page.locator('.ant-table-tbody input[value="96"]')).toBeVisible();
@@ -31,8 +31,9 @@ test('model time-dimension contract flows from creation to task horizon selector
 
   await page.goto('/models/MODEL-DRAFT-1/edit');
   await expect(page.getByText('编辑模型草稿').first()).toBeVisible();
+  await page.getByRole('button', { name: /2 模型语义/ }).click();
   await expect(page.getByText('候选时段切换', { exact: true })).toBeVisible();
-  await expect(page.locator('.ant-table-tbody tr')).toHaveCount(3);
+  await expect(page.locator('.ant-table-tbody tr[data-row-key]')).toHaveCount(3);
 
   // Task payload and all four runtime horizon policies are covered by
   // TaskCreateContracts.test.ts against the extracted shared contract module.

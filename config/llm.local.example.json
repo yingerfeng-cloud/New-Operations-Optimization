@@ -1,7 +1,7 @@
 {
-  "provider": "volcengine_ark",
-  "base_url": "https://ark.cn-beijing.volces.com/api/v3",
-  "model": "",
+  "provider": "openai",
+  "base_url": "https://api.openai.com/v1",
+  "model": "gpt-4.1-mini",
   "api_key": "",
   "enabled": true,
   "timeout_seconds": 60,

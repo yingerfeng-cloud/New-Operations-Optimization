@@ -1,5 +1,6 @@
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
-import { Alert, Button, Card, Col, Empty, Form, Input, Row, Select, Space, Switch, Table, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Col, Empty, Form, Input, Row, Select, Space, Switch, Tag, Typography } from 'antd';
+import { ResizableTable as Table } from '../../components/ResizableTable';
 import type { FormInstance } from 'antd';
 import { useEffect, useState } from 'react';
 import { FormulaBuilderModal } from '../formula-editor/FormulaBuilderModal';

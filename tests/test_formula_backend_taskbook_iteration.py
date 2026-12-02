@@ -51,9 +51,18 @@ def test_backend_validates_and_compiles_scientific_functions_as_nlp() -> None:
         assert normalized["problem_type"] == "NLP"
 
 
-def test_backend_classifies_qp_and_miqp_without_rejecting_power() -> None:
+def test_backend_classifies_quadratic_constraints_as_nlp_and_minlp() -> None:
     qp = normalize_component_payload(_component("(deviation[t]) ** 2 <= 100"))
     miqp = normalize_component_payload(_component("(deviation[t]) ** 2 <= 100", variable_domain="Binary"))
-    assert qp["expression_class"] == "quadratic"
-    assert qp["problem_type"] == "QP"
-    assert miqp["problem_type"] == "MIQP"
+    assert qp["expression_class"] == "nonlinear"
+    assert qp["problem_type"] == "NLP"
+    assert miqp["problem_type"] == "MINLP_RESERVED"
+
+
+def test_backend_classifies_quadratic_objectives_with_linear_constraints_as_qp_and_miqp() -> None:
+    for domain, expected in [('NonNegativeReals', 'QP'), ('Binary', 'MIQP')]:
+        component = _component('deviation[t] <= 100', variable_domain=domain)
+        component['objective_terms'] = [{'expression': 'deviation[t]^2', 'solve_participation': 'solve_active'}]
+        normalized = normalize_component_payload(component)
+        assert normalized['expression_class'] == 'quadratic'
+        assert normalized['problem_type'] == expected

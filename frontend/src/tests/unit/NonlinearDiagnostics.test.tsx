@@ -91,7 +91,7 @@ test('Step5 展示非线性诊断并阻断未转换双线性', () => {
   render(<Step5ReviewPublish draft={draft} validation={validation} onTest={vi.fn()} />);
 
   expect(screen.getByText('非线性诊断')).toBeInTheDocument();
-  expect(screen.getByText('bilinear')).toBeInTheDocument();
+  expect(screen.getByText('双线性')).toBeInTheDocument();
   expect(screen.getByText('存在未转换非线性，已阻断发布')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: '测试运行' })).toBeDisabled();
 });
@@ -113,7 +113,7 @@ test('缺少上下界时阻断发布', () => {
   expect(screen.getByRole('button', { name: '测试运行' })).toBeDisabled();
 });
 
-test('已转换 McCormick 后允许发布', () => {
+test('替换原双线性公式后才允许按 McCormick 松弛发布', () => {
   const draft = nonlinearDraft();
   draft.components = [{
     type: 'mccormick_bilinear_relaxation_component',
@@ -126,6 +126,9 @@ test('已转换 McCormick 后允许发布', () => {
     y_upper: 20,
     indices: [{ set: 'time', alias: 't' }],
   }];
+  // The envelope component adds a linear relaxation. The original nonlinear
+  // equality must also be removed/replaced in the active solve structure.
+  draft.formulas[0].dsl_formula = 'power[t] <= 10';
   const validation = validateModelDraft(draft);
 
   render(<Step5ReviewPublish draft={draft} validation={validation} onTest={vi.fn()} />);

@@ -15,7 +15,7 @@ from app.semantic.semantic_validator import RuntimeParameterValidator
 from app.services.model_service import DIRECT_CALLABLE_STATUSES, model_service
 from app.services.model_set_reference_validator import validate_set_references
 from app.services.template_service import template_library
-from app.services.time_dimension_service import normalize_runtime_time_dimension, resolve_time_dimension_config
+from app.services.time_dimension_service import normalize_runtime_time_dimension, resolve_time_dimension_config, validate_fixed_time_inputs
 from app.storage.memory_store import STORE
 from app.utils import now_text
 
@@ -39,11 +39,15 @@ class JobService:
                     return previous
             req.payload.pop("_model_test", None)
             self._prepare_request(req, testing_model=testing_model)
+            from app.services.market_calendar import apply_task_calendar
+            apply_task_calendar(req)
             if testing_model is not None:
                 original = model_service.get_model(testing_model.id)
                 req.payload["_model_test"] = {"source_hash": model_service._content_hash(original), "dependencies": deepcopy(testing_model.function_dependencies), "component_dependencies": deepcopy(testing_model.component_dependencies), "prepared_model": testing_model.model_dump(mode="json")}
             task_id = f"OPT-{uuid.uuid4().hex[:10].upper()}"
             record = TaskRecord(id=task_id, request=req, max_retries=max(0, req.max_retries))
+            from app.report_identity import current_identity
+            record.trace["submitted_by"] = current_identity.get().name
             record.trace["request_fingerprint"] = fingerprint
             if testing_model is not None:
                 record.trace["model_test"] = {"model_id": testing_model.id, "tested_content_hash": model_service._content_hash(testing_model),
@@ -124,6 +128,12 @@ class JobService:
         if not any(payload.get(key) for key in ("semantic_spec", "component_spec", "generic_spec")):
             raise HTTPException(status_code=409, detail={"code": "TASK_HISTORY_UNREPLAYABLE", "message": "任务未保留当时的模型定义，原结果保留；请明确建立当前模型后重新计算。"})
         context = payload.get("_result_context") or {}
+        config = resolve_time_dimension_config(model=None, semantic_spec=payload.get("semantic_spec"),
+            component_spec=payload.get("component_spec"), generic_spec=payload.get("generic_spec"), runtime_parameters={})
+        validate_fixed_time_inputs(config, payload)
+        if payload.get("delivery_date") or payload.get("interval_starts"):
+            from app.services.market_calendar import apply_task_calendar
+            apply_task_calendar(task.request.model_copy(deep=True))
         model = ModelPackage(name=task.request.model, scene=task.request.scene,
             semantic_spec=payload.get("semantic_spec") or {}, component_spec=payload.get("component_spec") or {},
             parameters={"function_asset_bindings": payload.get("function_asset_bindings") or {}},
@@ -185,6 +195,9 @@ class JobService:
             STORE.save_runtime()
 
     def _prepare_request(self, req: SolveRequest, *, testing_model=None) -> None:
+        supplied_parameters = (req.parameters, req.runtime_parameters, req.payload)
+        from app.services.market_calendar import validate_calendar_sources
+        validate_calendar_sources(*supplied_parameters)
         user_parameter_keys = set(req.parameters or {})
         user_runtime_keys = set(req.runtime_parameters or {})
         user_payload_keys = set(req.payload or {})
@@ -234,6 +247,8 @@ class JobService:
                 self._validate_set_references(template, component_spec, generic_spec)
                 if explicit_horizon is not None:
                     runtime_parameters["horizon"] = explicit_horizon
+                if req.interval_minutes is not None:
+                    runtime_parameters["interval_minutes"] = req.interval_minutes
                 time_dimension = resolve_time_dimension_config(
                     model=None,
                     semantic_spec=template,
@@ -241,6 +256,7 @@ class JobService:
                     generic_spec=generic_spec,
                     runtime_parameters=runtime_parameters,
                 )
+                validate_fixed_time_inputs(time_dimension, *supplied_parameters)
                 runtime_parameters, component_spec, generic_spec, normalized_time_dimension = normalize_runtime_time_dimension(
                     semantic_spec=template,
                     component_spec=component_spec,
@@ -319,6 +335,7 @@ class JobService:
             generic_spec=generic_spec,
             runtime_parameters=merged,
         )
+        validate_fixed_time_inputs(time_dimension, *supplied_parameters)
         merged, component_spec, generic_spec, normalized_time_dimension = normalize_runtime_time_dimension(
             semantic_spec=semantic_spec,
             component_spec=component_spec,
@@ -372,7 +389,7 @@ class JobService:
             "objective_config": deepcopy(model.objective_config or {}),
             "input_contract": deepcopy(model.input_contract or {}),
             "output_contract": deepcopy(model.output_contract or {}),
-            "ui_metadata": deepcopy(model.ui_metadata or {}),
+            "ui_metadata": {**deepcopy(model.ui_metadata or {}), "time_dimension": normalized_time_dimension},
         }
         req.payload = merged
 

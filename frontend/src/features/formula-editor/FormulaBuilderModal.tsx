@@ -1,5 +1,5 @@
 import { Alert, Button, Collapse, Empty, Form, Input, InputNumber, Modal, Radio, Select, Space, Tabs, Tag, Typography } from 'antd';
-import { RightOutlined } from '@ant-design/icons';
+import { RightOutlined, SearchOutlined } from '@ant-design/icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormulaCompileResult, FormulaDef } from '../../types/formula';
 import { JsonViewer } from '../../components/JsonViewer';
@@ -313,23 +313,26 @@ export function FormulaBuilder({
       <div className="formula-builder-head">
         <div className="formula-builder-details">
           <div className="formula-builder-meta-grid">
-            <Form.Item label="公式名称" required validateStatus={formulaName ? undefined : 'error'} help={formulaName ? undefined : '请输入便于业务理解的公式名称'}>
+            <Form.Item layout="vertical" label="公式名称" required validateStatus={formulaName ? undefined : 'error'} help={formulaName ? undefined : '请输入便于业务理解的公式名称'}>
               <Input aria-label="公式名称" value={formula.name} onChange={event => commit({ ...formula, name: event.target.value })} />
             </Form.Item>
             <Form.Item
+              layout="vertical"
               label="公式编码"
               required
               validateStatus={formulaCodeValid ? undefined : 'error'}
-              help={formulaCodeValid ? '新建时自动生成，可按需修改' : '请输入由字母、数字、下划线、点或连字符组成的唯一编码'}
+              tooltip="新建时自动生成，可按需修改；支持字母、数字、下划线、点和连字符。"
+              help={formulaCodeValid ? undefined : '请输入由字母、数字、下划线、点或连字符组成的唯一编码'}
             >
               <Input aria-label="公式编码" value={formula.formula_id} onChange={event => commit({ ...formula, formula_id: event.target.value })} />
             </Form.Item>
-            <Form.Item label="业务分组">
+            <Form.Item layout="vertical" label="业务分组">
               <Input aria-label="业务分组" placeholder="例如：状态递推" value={formula.business_group} onChange={event => commit({ ...formula, business_group: event.target.value })} />
             </Form.Item>
           </div>
 
-          <div className="formula-builder-config-row">
+        </div>
+        <div className="formula-builder-config-row">
             <div className="formula-builder-config-item">
               <Typography.Text type="secondary">公式类型</Typography.Text>
               {lockedKind ? (
@@ -382,12 +385,8 @@ export function FormulaBuilder({
                 />
               </div>
             )}
-          </div>
-        </div>
-
-        <div className="formula-builder-controls">
           <div className="formula-builder-control-section">
-            <Typography.Text type="secondary">求解状态</Typography.Text>
+            <Typography.Text type="secondary">参与方式</Typography.Text>
             <Radio.Group
               value={formula.solve_participation || 'solve_active'}
               onChange={event => commit({ ...formula, solve_participation: event.target.value })}
@@ -395,15 +394,15 @@ export function FormulaBuilder({
             />
           </div>
           <div className="formula-builder-control-actions">
-            <Button onClick={() => setFocusMode(current => !current)}>{focusMode ? '退出全屏' : '全屏聚焦'}</Button>
             <Tag color={check.valid ? 'green' : 'red'}>{check.valid ? '校验通过' : '需要修正'}</Tag>
+            <Button onClick={() => setFocusMode(current => !current)}>{focusMode ? '退出全屏' : '全屏聚焦'}</Button>
           </div>
         </div>
       </div>
 
       <div className="formula-builder-grid">
         <aside className="formula-object-panel">
-          <Input.Search aria-label="搜索集合、变量、参数、函数" allowClear placeholder="搜索集合、变量、参数、函数" value={keyword} onChange={event => setKeyword(event.target.value)} />
+          <Input type="search" className="formula-symbol-search" prefix={<SearchOutlined />} aria-label="搜索集合、变量、参数、函数" allowClear placeholder="搜索集合、变量、参数、函数" value={keyword} onChange={event => setKeyword(event.target.value)} />
           <Typography.Text className="formula-insert-help" type="secondary">
             点击标签即可插入；函数模板会选中首个占位符，可继续用标签替换并组合嵌套公式。
           </Typography.Text>

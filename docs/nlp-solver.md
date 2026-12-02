@@ -51,7 +51,9 @@ Native runtime continues to use `localhost:8000` and `data/`.
 
 The runtime base image is pulled from Mamba's official GitHub Container
 Registry (`ghcr.io/mamba-org/micromamba`) and pinned by digest. Python, Node.js,
-HiGHS, and Ipopt are then installed from conda-forge inside that image. This
+HiGHS, and Ipopt are installed from conda-forge in separate build stages.
+Node.js is used only to build the frontend; the final runtime contains Python,
+HiGHS, Ipopt, and the compiled frontend assets. This
 avoids a runtime dependency on Docker Hub while keeping both Apple Silicon and
 Linux delivery reproducible.
 

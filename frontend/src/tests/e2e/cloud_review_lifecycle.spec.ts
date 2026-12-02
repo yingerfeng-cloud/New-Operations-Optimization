@@ -8,7 +8,7 @@ const source = process.env.OPTIFORGE_LIFECYCLE_EVIDENCE;
 if (source) {
 test('cloud review: retry the naturally terminated native attempt through UI without replacing frozen inputs', async ({ page, request }) => {
   const evidence = JSON.parse(await readFile(source!, 'utf-8'));
-  const origin = 'http://127.0.0.1:18031';
+  const origin = '';
   const before = await (await request.get(`${origin}/api/tasks/${evidence.task_id}`)).json();
   expect(before.status).toBe(evidence.phase === 'cancel' ? 'CANCELLED' : 'INTERRUPTED');
   await page.goto(`${origin}/tasks?task=${before.id}`);

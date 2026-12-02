@@ -6,7 +6,8 @@ import { Button, Card, Drawer, Dropdown, Input, Modal, Select, Space, Tabs, Tag,
 import type { MenuProps } from 'antd';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { modelBelongsToScenario } from '../../features/model-creation/data/scenarioCatalog';
 import { getModel, getModelAssetDetail, getModels, offlineModel, publishModel, returnModelToDraft, testModel } from '../../api/models';
 import { cloneTemplate, getTemplates } from '../../api/templates';
 import { QueryState } from '../../components/QueryState';
@@ -114,6 +115,16 @@ export function ModelCenterPage() {
   const qc = useQueryClient();
   const nav = useNavigate();
   const { id } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const scenarioId = searchParams.get('scenario') || undefined;
+  const scene = searchParams.get('scene') || undefined;
+  const setScene = (value?: string) => {
+    const next = new URLSearchParams(searchParams);
+    next.delete('scenario');
+    if (value) next.set('scene', value);
+    else next.delete('scene');
+    setSearchParams(next, { replace: true });
+  };
   const pageHeaderSlots = usePageHeaderSlots();
   const integratedHeader = Boolean(pageHeaderSlots?.titleTarget);
   const [templateOpen, setTemplateOpen] = useState(false);
@@ -121,7 +132,7 @@ export function ModelCenterPage() {
   const viewId = id;
   const localDrafts = listWorkspaceRecoveries();
   const [expertView, setExpertView] = useState(false);
-  const [filters, setFilters] = useState<{ build?: string; problem?: string; status?: string; scene?: string; keyword?: string }>({});
+  const [filters, setFilters] = useState<{ build?: string; problem?: string; status?: string; keyword?: string }>({});
   const models = useQuery({ queryKey: ['models'], queryFn: getModels });
   const templates = useQuery({ queryKey: ['templates'], queryFn: getTemplates });
   const detail = useQuery({ queryKey: ['model', viewId], queryFn: () => getModel(viewId!), enabled: !!viewId });
@@ -182,7 +193,9 @@ export function ModelCenterPage() {
       && (!filters.build || model.build_mode === filters.build)
       && (!filters.problem || problemType(model) === filters.problem)
       && (!filters.status || String(model.status) === filters.status)
-      && (!filters.scene || String(model.scene || '') === filters.scene);
+      && (scenarioId
+        ? modelBelongsToScenario(model, { id: scenarioId, name: scene || scenarioId, description: '', status: 'published' })
+        : !scene || String(model.scene || '') === scene);
   });
   const publishedCount = rows.filter(model => model.status === 'published').length;
   const trialCount = rows.filter(model => model.status === 'trial').length;
@@ -243,12 +256,12 @@ export function ModelCenterPage() {
         <MetricCard title="草稿" value={models.data === undefined ? '—' : developingCount} description="可直接编辑的未发布版本" tone="amber" />
       </MetricGrid>
       <Card className="content-card section-gap model-asset-list" title="模型资产列表" extra={integratedHeader ? <div className="page-hero-actions model-list-actions">{modelActions}</div> : undefined}>
-        <FilterBar onReset={() => setFilters({})}>
+        <FilterBar onReset={() => { setFilters({}); setScene(); }}>
           <Input allowClear placeholder="搜索模型名称或编码" style={{ width: 220 }} value={filters.keyword} onChange={event => setFilters({ ...filters, keyword: event.target.value })} />
           <Select allowClear placeholder="建模方式" style={{ width: 160 }} value={filters.build} onChange={build => setFilters({ ...filters, build })} options={[...new Set(allRows.map(item => item.build_mode).filter(Boolean))].map(value => ({ value, label: buildModeText(value) }))} />
           <Select allowClear placeholder="问题类型" style={{ width: 160 }} value={filters.problem} onChange={problem => setFilters({ ...filters, problem })} options={[...new Set(allRows.map(problemType).filter(Boolean))].map(value => ({ value, label: value }))} />
           <Select allowClear placeholder="状态" style={{ width: 140 }} value={filters.status} onChange={status => setFilters({ ...filters, status })} options={[...new Set(allRows.map(item => String(item.status)).filter(Boolean))].map(value => ({ value, label: statusText(value) }))} />
-          <Select allowClear placeholder="业务场景" style={{ width: 160 }} value={filters.scene} onChange={scene => setFilters({ ...filters, scene })} options={[...new Set(allRows.map(item => String(item.scene || '')).filter(Boolean))].map(value => ({ value, label: value }))} />
+          <Select aria-label="业务场景筛选" allowClear placeholder="业务场景" style={{ width: 180 }} value={scene || scenarioId} onChange={setScene} options={[...new Set([scene || scenarioId, ...allRows.map(item => String(item.scene || ''))].filter((value): value is string => Boolean(value)))].map(value => ({ value, label: value }))} />
         </FilterBar>
         <QueryState query={models} title="模型列表"><DataTable<ModelAsset>
           className="model-asset-table"

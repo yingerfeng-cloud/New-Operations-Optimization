@@ -1,0 +1,278 @@
+{
+  "baseURL": "http://127.0.0.1:18000",
+  "measurements": [
+    {
+      "page": "/",
+      "width": 1920,
+      "contentGap": 24,
+      "pageOverflow": 0,
+      "headerOverflow": 0,
+      "headerGroupGap": 12,
+      "titleClipped": false,
+      "toolbarCount": 0
+    },
+    {
+      "page": "/scenarios",
+      "width": 1920,
+      "contentGap": 24,
+      "pageOverflow": 0,
+      "headerOverflow": 0,
+      "headerGroupGap": 12,
+      "titleClipped": false,
+      "toolbarCount": 0
+    },
+    {
+      "page": "/models",
+      "width": 1920,
+      "contentGap": 24,
+      "pageOverflow": 0,
+      "headerOverflow": 0,
+      "headerGroupGap": 12,
+      "titleClipped": false,
+      "toolbarCount": 0
+    },
+    {
+      "page": "/tasks",
+      "width": 1920,
+      "contentGap": 24,
+      "pageOverflow": 0,
+      "headerOverflow": 0,
+      "headerGroupGap": 12,
+      "titleClipped": false,
+      "toolbarCount": 0
+    },
+    {
+      "page": "/components",
+      "width": 1920,
+      "contentGap": 24,
+      "pageOverflow": 0,
+      "headerOverflow": 0,
+      "headerGroupGap": 12,
+      "titleClipped": false,
+      "toolbarCount": 0
+    },
+    {
+      "page": "/functions",
+      "width": 1920,
+      "contentGap": 24,
+      "pageOverflow": 0,
+      "headerOverflow": 0,
+      "headerGroupGap": 12,
+      "titleClipped": false,
+      "toolbarCount": 0
+    },
+    {
+      "page": "/skills",
+      "width": 1920,
+      "contentGap": 24,
+      "pageOverflow": 0,
+      "headerOverflow": 0,
+      "headerGroupGap": 12,
+      "titleClipped": false,
+      "toolbarCount": 0
+    },
+    {
+      "page": "/runtime",
+      "width": 1920,
+      "contentGap": 24,
+      "pageOverflow": 0,
+      "headerOverflow": 0,
+      "headerGroupGap": 12,
+      "titleClipped": false,
+      "toolbarCount": 0
+    },
+    {
+      "page": "/settings",
+      "width": 1920,
+      "contentGap": 24,
+      "pageOverflow": 0,
+      "headerOverflow": 0,
+      "headerGroupGap": 12,
+      "titleClipped": false,
+      "toolbarCount": 0
+    },
+    {
+      "page": "/",
+      "width": 1280,
+      "contentGap": 24,
+      "pageOverflow": 0,
+      "headerOverflow": 0,
+      "headerGroupGap": 12,
+      "titleClipped": false,
+      "toolbarCount": 0
+    },
+    {
+      "page": "/scenarios",
+      "width": 1280,
+      "contentGap": 24,
+      "pageOverflow": 0,
+      "headerOverflow": 0,
+      "headerGroupGap": 12,
+      "titleClipped": false,
+      "toolbarCount": 0
+    },
+    {
+      "page": "/models",
+      "width": 1280,
+      "contentGap": 24,
+      "pageOverflow": 0,
+      "headerOverflow": 0,
+      "headerGroupGap": 12,
+      "titleClipped": false,
+      "toolbarCount": 0
+    },
+    {
+      "page": "/tasks",
+      "width": 1280,
+      "contentGap": 24,
+      "pageOverflow": 0,
+      "headerOverflow": 0,
+      "headerGroupGap": 12,
+      "titleClipped": false,
+      "toolbarCount": 0
+    },
+    {
+      "page": "/components",
+      "width": 1280,
+      "contentGap": 24,
+      "pageOverflow": 0,
+      "headerOverflow": 0,
+      "headerGroupGap": 12,
+      "titleClipped": false,
+      "toolbarCount": 0
+    },
+    {
+      "page": "/functions",
+      "width": 1280,
+      "contentGap": 24,
+      "pageOverflow": 0,
+      "headerOverflow": 0,
+      "headerGroupGap": 12,
+      "titleClipped": false,
+      "toolbarCount": 0
+    },
+    {
+      "page": "/skills",
+      "width": 1280,
+      "contentGap": 24,
+      "pageOverflow": 0,
+      "headerOverflow": 0,
+      "headerGroupGap": 12,
+      "titleClipped": false,
+      "toolbarCount": 0
+    },
+    {
+      "page": "/runtime",
+      "width": 1280,
+      "contentGap": 24,
+      "pageOverflow": 0,
+      "headerOverflow": 0,
+      "headerGroupGap": 12,
+      "titleClipped": false,
+      "toolbarCount": 0
+    },
+    {
+      "page": "/settings",
+      "width": 1280,
+      "contentGap": 24,
+      "pageOverflow": 0,
+      "headerOverflow": 0,
+      "headerGroupGap": 12,
+      "titleClipped": false,
+      "toolbarCount": 0
+    },
+    {
+      "page": "/",
+      "width": 1024,
+      "contentGap": 24,
+      "pageOverflow": 0,
+      "headerOverflow": 0,
+      "headerGroupGap": 12,
+      "titleClipped": false,
+      "toolbarCount": 0
+    },
+    {
+      "page": "/scenarios",
+      "width": 1024,
+      "contentGap": 24,
+      "pageOverflow": 0,
+      "headerOverflow": 0,
+      "headerGroupGap": 12,
+      "titleClipped": false,
+      "toolbarCount": 0
+    },
+    {
+      "page": "/models",
+      "width": 1024,
+      "contentGap": 24,
+      "pageOverflow": 0,
+      "headerOverflow": 0,
+      "headerGroupGap": 12,
+      "titleClipped": false,
+      "toolbarCount": 0
+    },
+    {
+      "page": "/tasks",
+      "width": 1024,
+      "contentGap": 24,
+      "pageOverflow": 0,
+      "headerOverflow": 0,
+      "headerGroupGap": 12,
+      "titleClipped": false,
+      "toolbarCount": 0
+    },
+    {
+      "page": "/components",
+      "width": 1024,
+      "contentGap": 24,
+      "pageOverflow": 0,
+      "headerOverflow": 0,
+      "headerGroupGap": 12,
+      "titleClipped": false,
+      "toolbarCount": 0
+    },
+    {
+      "page": "/functions",
+      "width": 1024,
+      "contentGap": 24,
+      "pageOverflow": 0,
+      "headerOverflow": 0,
+      "headerGroupGap": 12,
+      "titleClipped": false,
+      "toolbarCount": 0
+    },
+    {
+      "page": "/skills",
+      "width": 1024,
+      "contentGap": 24,
+      "pageOverflow": 0,
+      "headerOverflow": 0,
+      "headerGroupGap": 12,
+      "titleClipped": false,
+      "toolbarCount": 0
+    },
+    {
+      "page": "/runtime",
+      "width": 1024,
+      "contentGap": 24,
+      "pageOverflow": 0,
+      "headerOverflow": 0,
+      "headerGroupGap": 12,
+      "titleClipped": false,
+      "toolbarCount": 0
+    },
+    {
+      "page": "/settings",
+      "width": 1024,
+      "contentGap": 24,
+      "pageOverflow": 0,
+      "headerOverflow": 0,
+      "headerGroupGap": 12,
+      "titleClipped": false,
+      "toolbarCount": 0
+    }
+  ],
+  "interactions": 5,
+  "writes": [],
+  "pageErrors": []
+}

@@ -17,7 +17,14 @@ def _read_json(url: str) -> dict:
 
 def main() -> int:
     health = _read_json("http://127.0.0.1:8000/api/health")
-    solvers = _read_json("http://127.0.0.1:8000/api/solvers/status")
+    ready = _read_json("http://127.0.0.1:8000/health/ready")
+    if not ready.get("ok"):
+        raise RuntimeError("Persistent storage is unavailable")
+    # Local detection works with personal identities without storing a user token in Docker.
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from app.solvers.status import solver_status
+    solvers = solver_status()
     if health.get("ok") is not True:
         raise RuntimeError(f"API is unhealthy: {health}")
     if not (solvers.get("highs") or {}).get("available"):

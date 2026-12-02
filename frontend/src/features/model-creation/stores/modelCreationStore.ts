@@ -43,6 +43,7 @@ export interface TimeDimensionConfig {
 }
 
 export interface ModelDraft {
+  problem_type_diagnosis?: { native_builder?: { template_code: string; problem_type: string } };
   basic_info: { name: string; model_code: string; scenario: string; scenario_id?: string; builder_mode: BuildMode; solver: string; template_code?: string; modeling_skeleton?: string };
   semantic: {
     ui_metadata?: Record<string, unknown>;

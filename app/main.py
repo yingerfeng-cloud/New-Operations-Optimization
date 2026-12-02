@@ -19,6 +19,8 @@ from app.security import platform_token_middleware
 def create_app() -> FastAPI:
     app = FastAPI(title="Power Semantic OR Platform", version="0.2.0")
     app.middleware("http")(platform_token_middleware)
+    from app.services.storage_health import install_storage_health
+    install_storage_health(app)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],

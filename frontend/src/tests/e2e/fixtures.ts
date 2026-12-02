@@ -70,7 +70,8 @@ export async function mockApi(page: Page) {
     recent_logs: ['VALIDATING 参数校验通过', 'SOLVING HiGHS 求解完成'],
     trace: { model_code: 'browser_acceptance', horizon: 24 },
   };
-  await page.route('http://127.0.0.1:5178/api/**', async route => {
+  // Vite serves TypeScript modules under /src/api/ during development.
+  await page.route(url => url.pathname.startsWith('/api/'), async route => {
     const url = route.request().url();
     const method = route.request().method();
     let body: unknown = [];
@@ -90,9 +91,9 @@ export async function mockApi(page: Page) {
         build_mode: isHydro ? 'component_based' : 'generic_linear',
         model_draft: {
           semantic: {
-            sets: [{ code: 'time', name: '时段' }],
-            parameters: [{ code: 'load', name: '负荷' }],
-            variables: [{ code: 'p', name: '出力', variableType: 'continuous' }],
+            sets: [{ code: 'time', name: '时段', type: 'time_period', values: Array.from({ length: 24 }, (_, i) => i) }],
+            parameters: [{ code: 'load', name: '负荷', dimension: [], defaultValue: 1 }],
+            variables: [{ code: 'p', name: '出力', variableType: 'continuous', dimension: [], lower_bound: 0 }],
           },
           components: isHydro ? [{ component_id: 'hydro_reservoir_balance', enabled: true }] : [],
           formulas: [{ formula_id: 'balance', name: '平衡约束', kind: 'constraint', business_group: '平衡约束', display_formula: 'p ≥ load', dsl_formula: 'p >= load', tokens: [], foreach: [], referenced_sets: [], referenced_parameters: ['load'], referenced_variables: ['p'], free_indices: [], compile_status: 'draft', migration_status: 'needs_review' }],
@@ -162,6 +163,8 @@ export async function mockApi(page: Page) {
     } else if (url.includes('/api/tasks/OPT-BROWSER-1/result')) body = { ...resultSample, task_id: 'OPT-BROWSER-1' };
     else if (url.includes('/api/tasks/OPT-SUCCESS/result')) body = resultSample;
     else if (url.includes('/api/tasks/OPT-BROWSER-1')) body = taskState;
+    else if (url.endsWith('/report') && method === 'GET') body = null;
+    else if (url.endsWith('/api/reports/archive')) body = [];
     else if (url.endsWith('/api/results')) body = [resultSample, { ...resultSample, task_id: 'OPT-BROWSER-1' }];
     else if (url.includes('/api/results/OPT-BROWSER-1')) body = { ...resultSample, task_id: 'OPT-BROWSER-1' };
     else if (url.includes('/api/results/OPT-SUCCESS')) body = resultSample;

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from app.report_identity import current_identity, reviewable
+
 import copy
 import json
 import uuid
@@ -68,6 +70,7 @@ class AgentV3Store:
             "turn_id": turn_id,
             "conversation_id": conversation_id,
             "client_turn_id": client_turn_id,
+            "requested_by": current_identity.get().name,
             "request_fingerprint": request_fingerprint,
             "status": "RUNNING",
             "phase": "MODEL_PENDING",
@@ -449,6 +452,7 @@ class AgentV3Store:
             now = now_text()
             approval = {
                 "approval_id": approval_id,
+                "requested_by": (STORE.agent_turns.get(approval_turn_id) or {}).get("requested_by") or current_identity.get().name,
                 "conversation_id": task["conversation_id"],
                 "turn_id": approval_turn_id,
                 "task_id": task_id,
@@ -513,6 +517,10 @@ class AgentV3Store:
                 raise HTTPException(status_code=404, detail="Agent approval not found")
             if approval.get("status") not in {"PENDING", "FAILED", "EXECUTING"}:
                 return copy.deepcopy(approval)
+            if current_identity.get().named:
+                if approval.get("requested_by") in {None, "", "共享令牌", "本地试用"}:
+                    raise HTTPException(409, "旧审批缺少独立提交人的记录，请重新提交")
+                reviewable(current_identity.get(), {approval["requested_by"]})
             task = STORE.agent_tasks.get(str(approval.get("task_id") or ""))
             if not task:
                 raise HTTPException(status_code=404, detail="Agent task not found")
@@ -529,6 +537,7 @@ class AgentV3Store:
             if decision == "approve" and task.get("status") in terminal:
                 raise HTTPException(status_code=409, detail="A terminal task cannot be approved")
             approval["status"] = "EXECUTING" if decision == "approve" else "REJECTED"
+            approval["decided_by"] = current_identity.get().name
             approval["decision"] = decision
             approval["comment"] = comment
             approval["error"] = None

@@ -1509,9 +1509,9 @@ Function Calling 状态属于大模型接入层，与某个优化模型的参数
 
 ### 16.3 配置大模型
 
-当前 Provider 包括 `disabled`、`openai_compatible` 和 `volcengine_ark`。
+模型功能和连接测试默认使用 OpenAI 官方 API，地址为 `https://api.openai.com/v1`，默认模型为 `gpt-4.1-mini`。将 `OPENAI_API_KEY` 注入服务运行环境即可启用，可用 `OPENAI_MODEL` 指定模型。
 
-1. 填写 Provider、Base URL、模型名或 Endpoint ID。
+1. 在设置页选择“OpenAI 官方 API”，核对模型名。
 2. 填写 API Key，打开“启用大模型”。
 3. 按需要设置 Temperature、Max Tokens 与超时秒数。
 4. 点击“保存大模型配置”。
@@ -1520,7 +1520,7 @@ Function Calling 状态属于大模型接入层，与某个优化模型的参数
 
 “测试连接”使用当前已经保存的配置。修改表单后先保存，再检查连接；网络可连通但Function Calling未通过时，核对模型是否支持工具调用以及Provider协议。
 
-已有 Key 时留空表示保留；需要清除时使用“清除已保存 Key”。前端不会回显明文 Key。也可由启动环境提供 `LLM_ENABLED`、`LLM_PROVIDER`、`LLM_BASE_URL`、`LLM_MODEL` 和 `LLM_API_KEY` 等变量。
+已保存 OpenAI 密钥时，留空可继续使用。选择“清除已保存 Key”可删除该项。兼容服务与火山方舟可在设置页手动选用，各自配置密钥。
 
 保存的Key使用Secret加密。优先使用部署提供的 `OPTIFORGE_CONFIG_SECRET`，其次读取 `OPTIFORGE_CONFIG_SECRET_FILE` 指定文件，否则使用运行时存储同目录隐藏文件 `.optiforge-config-secret`（首次保存时生成）。备份和迁移必须保留原 Secret / 原文件以及 runtime_store.json；生成另一个 Secret 不能恢复旧 Key。
 

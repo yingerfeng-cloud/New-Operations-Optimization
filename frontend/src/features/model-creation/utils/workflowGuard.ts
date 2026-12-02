@@ -1,5 +1,6 @@
 import type { DraftValidation } from './validateModelDraft';
 import type { ModelValidationIssueLocation } from '../navigation/modelNavigationCommand';
+import { modelCheckSectionLabels } from './modelCheckPresentation';
 
 export interface ModelCreationStepMeta {
   title: string;
@@ -29,11 +30,6 @@ export interface ModelValidationIssue {
   fixHint?: string;
 }
 
-const sectionLabels: Record<string, string> = {
-  basic_info: '基础信息', semantic_structure: '模型语义', time_dimension: '时间维度', component_dependencies: '组件依赖',
-  parameter_bindings: '参数绑定', formula: '数学公式', runtime_parameters: '运行参数', problem_type: '问题类型', solver_compatibility: '求解器兼容性',
-};
-
 function issueLocation(sectionKey: string, stepIndex: number, message: string): ModelValidationIssueLocation {
   const fieldCode = message.match(/(?:参数|运行参数|变量|集合|组件)\s+([^\s：:，,]+)/)?.[1];
   const category = message.includes('集合') ? 'sets' : message.includes('变量') ? 'variables' : message.includes('参数') ? 'parameters' : undefined;
@@ -60,7 +56,7 @@ export function modelValidationIssues(validation: DraftValidation, steps: ModelC
       return {
         code: `${sectionKey}.${indexOfMessage(section.errors || [], message)}`,
         severity: 'error' as const,
-        stepIndex, stepTitle: step?.title || '基础信息', sectionKey, sectionLabel: sectionLabels[sectionKey] || sectionKey,
+        stepIndex, stepTitle: step?.title || '基础信息', sectionKey, sectionLabel: modelCheckSectionLabels[sectionKey] || sectionKey,
         fieldCode: location.fieldCode, objectId: location.objectId, location, message,
         precision: location.fieldCode || location.objectId ? 'exact' as const : 'section' as const,
         fixHint: sectionKey === 'runtime_parameters' ? '补充必填值或默认值，并确认来源分类。' : sectionKey === 'formula' ? '打开对应公式或编译预览，修正后重新编译。' : '前往对应章节检查必填项、引用关系与模型契约。',
@@ -76,7 +72,7 @@ function indexOfMessage(messages: string[], message: string) {
 export function firstStepError(validation: DraftValidation, step: ModelCreationStepMeta, stepIndex: number): StepBlocker | null {
   for (const sectionKey of step.sectionKeys) {
     const section = validation.sections[sectionKey];
-    const error = section?.errors?.[0];
+    const error = section?.errors?.[0] || (section?.status === 'pending' ? section.message || '当前检查尚未完成' : undefined);
     if (error) {
       return { stepIndex, stepTitle: step.title, sectionKey, error };
     }

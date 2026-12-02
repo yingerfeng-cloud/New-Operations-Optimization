@@ -17,6 +17,8 @@ import {
   ResultMetricsPanel,
   ResultNlpPanel,
 } from '../../features/result-center/ResultPanels';
+import { MarketReconciliation } from '../../features/result-center/MarketReconciliation';
+import { TaskReportActions, ReportArchive } from '../../features/result-center/TaskReportActions';
 import { buildResultLabelMap } from '../../features/result-center/resultLabels';
 import type { ResultViewDefinition, SolveResult } from '../../types/result';
 
@@ -50,6 +52,7 @@ function ResultView({ view, result, labelMap }: { view: ResultViewDefinition; re
 
 export function ResultCenterPage() {
   const [id, setId] = useState<string>();
+  const [archive, setArchive] = useState(false);
   useEffect(() => { const task = new URLSearchParams(window.location.search).get('task'); if (task) setId(task); }, []);
   const list = useQuery({ queryKey: ['results'], queryFn: getResults });
   const detail = useQuery({ queryKey: ['result', id], queryFn: () => getResult(id!), enabled: !!id });
@@ -66,14 +69,15 @@ export function ResultCenterPage() {
     ? new Date(latestFinishedAt).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
     : '-';
   const resultViews = resultViewDefinitions(detail.data);
+  const axis = record(detail.data?.time_axis);
 
   return (
     <>
-      <PageHeader title="结果报告库" description="查看求解结果、关键指标、变量曲线、业务解释和 JSON 结果。导出报告（预留）位于结果详情高级操作，不作为主流程按钮开放。" />
+      <PageHeader title="结果报告库" description="查看任务结果、下载带来源的报告，并追溯复核记录。" />
       <MetricGrid columns={3}>
-        <MetricCard title="归档报告" value={list.data === undefined ? '—' : rows.length} description="可查看的求解结果" tone="blue" />
-        <MetricCard title="模型种类" value={list.data === undefined ? '—' : coveredModels} description="当前归档涉及的模型" tone="green" />
-        <MetricCard title="最近完成" value={latestFinishedText} description="最新报告归档时间" tone="amber" />
+        <MetricCard title="求解结果" value={list.data === undefined ? '—' : rows.length} description="可查看的求解结果" tone="blue" />
+        <MetricCard title="模型种类" value={list.data === undefined ? '—' : coveredModels} description="求解结果涉及的模型" tone="green" />
+        <MetricCard title="最近完成" value={latestFinishedText} description="最近一次求解完成时间" tone="amber" />
       </MetricGrid>
       <Card className="content-card section-gap" title="结果列表">
         <QueryState query={list} title="结果列表">
@@ -84,7 +88,7 @@ export function ResultCenterPage() {
             columns={[
               { title: '结果/任务编号', render: (_: unknown, result: SolveResult) => result.task_id || result.job_id || result.id },
               { title: '模型', render: (_: unknown, result: SolveResult) => String(result.model || result.model_id || '-') },
-              { title: <span title="各模型目标函数的含义由建模定义决定，不用于跨模型比较">目标函数值</span>, render: (_: unknown, result: SolveResult) => String(result.objective_value ?? result.total_cost ?? result.metrics?.objective_value ?? result.summary?.objective_value ?? '-') },
+              { title: <span title="各模型目标函数的含义由建模定义决定，不用于跨模型比较">目标函数值</span>, render: (_: unknown, result: SolveResult) => [String(result.objective_value ?? result.total_cost ?? result.metrics?.objective_value ?? result.summary?.objective_value ?? '-'), result.objective_unit].filter(Boolean).join(' ') },
               { title: '最优间隙', render: (_: unknown, result: SolveResult) => String(result.gap ?? result.metrics?.gap ?? result.summary?.gap ?? '-') },
               { title: '完成时间', dataIndex: 'finished_at', defaultSortOrder: 'descend', sorter: (left: SolveResult, right: SolveResult) => Date.parse(String(left.finished_at || '')) - Date.parse(String(right.finished_at || '')), render: value => value ? new Date(String(value)).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : '-' },
               { title: '操作', render: (_: unknown, result: SolveResult) => <Button type="link" onClick={() => setId(String(result.task_id || result.job_id || result.id))}>查看报告</Button> },
@@ -95,15 +99,21 @@ export function ResultCenterPage() {
         )}
         </QueryState>
       </Card>
+      <Space><Button onClick={() => setArchive(true)}>查看签署归档</Button><MarketReconciliation /></Space>
+      <Drawer title="签署归档" open={archive} onClose={() => setArchive(false)}>{archive && <ReportArchive />}</Drawer>
       <Drawer
         className="result-report-drawer"
         size="large"
         open={!!id}
         onClose={() => setId(undefined)}
         title={`结果报告 ${id || ''}`}
-        footer={<Space style={{ width: '100%', justifyContent: 'flex-end' }}><span className="muted">高级操作：导出报告预留，未作为主流程能力开放。</span><Button onClick={() => setId(undefined)}>关闭</Button></Space>}
+        footer={<Space style={{ width: '100%', justifyContent: 'flex-end' }}>{id && detail.data && <TaskReportActions key={id} taskId={id} />}<Button onClick={() => setId(undefined)}>关闭</Button></Space>}
       >
         <QueryState query={detail} title="结果报告">
+        {Number(axis.horizon) > 0 && <p>
+          {axis.mode === 'dated' ? `业务日期 ${axis.delivery_date}（${axis.timezone}）` : '相对时段'} · {String(axis.horizon)} 点 · 每点 {String(axis.interval_minutes)} 分钟
+          {axis.mode === 'dated' && <> · 从 {String(axis.start)} 至 {String(axis.end)}，左闭右开</>}
+        </p>}
         <ResultKpiStrip result={detail.data} labelMap={labelMap} />
         <Tabs className="section-gap" items={resultViews.map(view => ({ key: view.key, label: view.label, children: <div className="panel"><ResultView view={view} result={detail.data} labelMap={labelMap} /></div> }))} />
         </QueryState>

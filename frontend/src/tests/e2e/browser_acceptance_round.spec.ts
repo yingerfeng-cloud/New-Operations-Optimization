@@ -14,14 +14,14 @@ test('browser acceptance covers scenario, model, component, task and result entr
   await expect(page.locator('[data-field-code="name"] input')).toHaveValue('梯级水电模型');
 
   await page.goto('/models');
-  await expect(page.getByRole('heading', { name: '模型资产中心' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '模型资产' })).toBeVisible();
 
   await page.goto('/components');
   await expect(page.getByText('功率平衡')).toBeVisible();
 
   await page.goto('/tasks');
-  await expect(page.getByRole('heading', { name: '任务调度中心' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '求解任务' })).toBeVisible();
 
   await page.goto('/results');
-  await expect(page.getByRole('heading', { name: '结果报告库' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '结果分析' })).toBeVisible();
 });

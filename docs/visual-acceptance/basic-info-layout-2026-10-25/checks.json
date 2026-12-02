@@ -1,0 +1,46 @@
+{
+  "checks": [
+    {
+      "width": 1920,
+      "mode": "new",
+      "order": [
+        "空白创建",
+        "从模板创建"
+      ],
+      "summaryRightOfForm": true,
+      "topGap": 16
+    },
+    {
+      "width": 1920,
+      "mode": "template",
+      "order": [
+        "空白创建",
+        "从模板创建"
+      ],
+      "summaryRightOfForm": true,
+      "topGap": 16
+    },
+    {
+      "width": 1280,
+      "mode": "new",
+      "order": [
+        "空白创建",
+        "从模板创建"
+      ],
+      "summaryRightOfForm": true,
+      "topGap": 16
+    },
+    {
+      "width": 1280,
+      "mode": "template",
+      "order": [
+        "空白创建",
+        "从模板创建"
+      ],
+      "summaryRightOfForm": true,
+      "topGap": 16
+    }
+  ],
+  "writes": [],
+  "errors": []
+}

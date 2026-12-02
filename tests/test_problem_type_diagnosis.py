@@ -1,6 +1,12 @@
 from __future__ import annotations
 
 import uuid
+import json
+from copy import deepcopy
+from pathlib import Path
+
+import pytest
+import pyomo.environ as pyo
 
 from fastapi.testclient import TestClient
 
@@ -10,12 +16,49 @@ from app.problem_type_diagnosis import (
     infer_problem_type,
     infer_problem_type_from_component_spec,
     infer_problem_type_from_draft,
+    infer_problem_type_from_generic_spec,
     normalize_problem_type,
     validate_problem_type_override,
 )
+from app.solvers.solver_router import solver_router
 
 
 client = TestClient(app)
+
+
+@pytest.mark.parametrize("fixture", json.loads((Path(__file__).parent / "fixtures/problem_type_cases.json").read_text()), ids=lambda fixture: fixture["id"])
+def test_shared_problem_type_cases(fixture: dict) -> None:
+    for solver in ["HiGHS", "Ipopt", "unknown"]:
+        draft = {
+            "basic_info": {"builder_mode": fixture.get("mode", "component_based"), "solver": solver},
+            "semantic": {"variables": fixture["variables"]},
+            "formulas": fixture["formulas"] + fixture.get("extra_formulas", []),
+            "components": fixture.get("components", []),
+            "advanced": fixture.get("advanced", {}),
+            "runtime_parameters": fixture.get("runtime_parameters", {}),
+        }
+        diagnosis = infer_problem_type_from_draft(deepcopy(draft), solver)
+        assert diagnosis["inferred_problem_type"] == fixture["expected"], (fixture["id"], solver, diagnosis)
+        if solver == 'HiGHS' and fixture['expected'] in {'LP', 'MILP'}:
+            assert diagnosis['publish_valid'], (fixture['id'], diagnosis)
+
+
+@pytest.mark.parametrize('integer', [False, True])
+@pytest.mark.parametrize('structure', ['linear', 'quadratic_objective', 'quadratic_constraint', 'general_nonlinear'])
+def test_diagnosis_matches_final_pyomo_structure(integer: bool, structure: str) -> None:
+    model = pyo.ConcreteModel()
+    model.x = pyo.Var(domain=pyo.Integers if integer else pyo.Reals, bounds=(1, 10))
+    model.y = pyo.Var(bounds=(1, 10))
+    objectives = {'linear': model.x + model.y, 'quadratic_objective': model.x * model.y, 'quadratic_constraint': model.x, 'general_nonlinear': pyo.log(model.x)}
+    model.objective = pyo.Objective(expr=objectives[structure])
+    model.constraint = pyo.Constraint(expr=model.x**2 <= 10 if structure == 'quadratic_constraint' else model.x + model.y <= 10)
+    expressions = {'linear': 'x + y', 'quadratic_objective': 'x * y', 'quadratic_constraint': 'x', 'general_nonlinear': 'log(x)'}
+    diagnosis = infer_problem_type(
+        variables=[{'code': 'x', 'variableType': 'integer' if integer else 'continuous'}, {'code': 'y'}],
+        constraints=[{'expression': 'x^2 <= 10' if structure == 'quadratic_constraint' else 'x + y <= 10'}],
+        objective_terms=[{'expression': expressions[structure]}],
+    )
+    assert diagnosis['inferred_problem_type'] == solver_router.infer_problem_type_from_model(model)
 
 
 def test_mip_normalizes_to_milp() -> None:
@@ -31,6 +74,26 @@ def test_linear_continuous_infers_lp() -> None:
     )
     assert diagnosis["inferred_problem_type"] == "LP"
     assert diagnosis["publish_valid"] is True
+
+
+def test_solver_compatibility_uses_actual_type_instead_of_an_invalid_override() -> None:
+    diagnosis = infer_problem_type(variables=[{'name': 'x'}], constraints=[{'expression': 'sin(x) <= 1'}], objective_terms=[], solver_name='HiGHS', requested_problem_type='LP')
+    assert diagnosis['inferred_problem_type'] == 'NLP'
+    assert diagnosis['requested_problem_type'] == 'LP'
+    assert diagnosis['solver_supported'] is False
+    errors, _ = validate_problem_type_override(diagnosis)
+    assert any('实际问题类型 NLP' in row['error'] for row in errors)
+
+
+def test_compiled_linear_terms_determine_generic_type_without_display_formulas() -> None:
+    for domain, expected in [('Reals', 'LP'), ('Binary', 'MILP')]:
+        diagnosis = infer_problem_type_from_generic_spec({
+            'variables': [{'name': 'x', 'domain': domain}],
+            'constraints': [{'terms': [{'var': 'x'}], 'sense': '<=', 'rhs': 10, 'formula': '仅供展示的说明文字'}],
+            'objective': {'terms': [{'var': 'x', 'coef': 1}]},
+        }, solver_name='HiGHS')
+        assert diagnosis['inferred_problem_type'] == expected
+        assert diagnosis['publish_valid'] is True
 
 
 def test_binary_linear_infers_milp_and_rejects_lp_override() -> None:
@@ -205,6 +268,32 @@ def test_publish_rejects_lp_override_when_library_component_has_binary_variable(
 
     assert published.status_code == 422, published.text
     assert "当前模型包含二进制变量 is_charging，系统推荐 MILP，不能发布为 LP" in published.text
+
+
+def test_copied_native_template_checks_active_formulas_and_recovers_old_editor_diagnosis() -> None:
+    from app.storage.memory_store import STORE
+
+    clone = client.post("/api/templates/chp_dispatch/clone")
+    assert clone.status_code == 200, clone.text
+    model_id = clone.json()["id"]
+    model = STORE.models[model_id]
+    model.model_draft["problem_type_diagnosis"].pop("native_builder")
+    editor = client.get(f"/api/models/{model_id}").json()
+    diagnosis = editor["model_draft"]["problem_type_diagnosis"]
+    assert diagnosis["native_builder"] == {"template_code": "chp_dispatch", "problem_type": "LP"}
+    assert diagnosis["publish_valid"]
+    assert "native_builder" not in model.model_draft["problem_type_diagnosis"]
+
+    formula = {"formula_id": "broken_limit", "kind": "constraint", "name": "出力限制", "dsl_formula": "p + )"}
+    draft = editor["model_draft"]
+    draft["formulas"] = [{**formula, "solve_participation": "preview_only"}]
+    assert infer_problem_type_from_draft(draft)["publish_valid"]
+    draft["formulas"] = [{**formula, "solve_participation": "solve_active"}]
+    updated = client.put(f"/api/models/{model_id}", json=editor)
+    assert updated.status_code == 200, updated.text
+    result = client.post(f"/api/models/{model_id}/publish")
+    assert result.status_code == 422, result.text
+    assert "p + )" in result.text
 
 
 def test_indexed_parameter_default_list_compiles_as_pyomo_param() -> None:

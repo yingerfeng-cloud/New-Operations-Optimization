@@ -1,4 +1,5 @@
-import { Card, Empty, Table } from 'antd';
+import { Card, Empty } from 'antd';
+import { ResizableTable as Table } from '../../components/ResizableTable';
 import type { ComponentDef, SchemaItem } from '../../types/component';
 import { FormulaDisplay } from '../formula-editor/FormulaDisplay';
 

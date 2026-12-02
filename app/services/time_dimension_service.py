@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from copy import deepcopy
 from typing import Any
 
@@ -13,6 +14,60 @@ SYSTEM_TIME_KEYS = {"horizon"}
 
 # Metadata may name custom sets, but the current builders are only end-to-end
 # verified with the standard ``time`` and ``time_volume`` set names.
+
+
+def fixed_time_contract(config: dict, semantic_spec: dict | None) -> dict:
+    """Older fixed templates kept the physical interval only on the published time set."""
+    if config.get("policy") != "fixed" or config.get("interval_minutes") is not None or config.get("delta_t") is not None:
+        return config
+    spec = semantic_spec or {}
+    time_set = config.get("time_set") or "time"
+    rows = spec.get("sets") or []
+    for row in rows:
+        if not isinstance(row, dict) or (row.get("code") or row.get("key")) != time_set:
+            continue
+        unit = row.get("time_unit") or "minute"
+        factor = {"minute": 1, "minutes": 1, "hour": 60, "hours": 60}.get(unit)
+        if factor is None:
+            continue
+        try:
+            minutes = float(row["time_granularity"]) * factor
+        except (KeyError, TypeError, ValueError):
+            continue
+        if not math.isfinite(minutes) or minutes <= 0:
+            continue
+        result = {**config, "interval_minutes": minutes, "delta_t": minutes / 60}
+        labels = (spec.get("sample_runtime_parameters") or {}).get("time_labels")
+        horizon = config.get("default_horizon")
+        if not config.get("label_set") and isinstance(labels, list) and len(labels) == horizon and labels == _generate_time_labels(horizon, minutes):
+            result.update(label_set="time_labels", label_generation="auto", label_format="HH:mm")
+        return result
+    return config
+
+
+def model_time_metadata(model) -> dict:
+    semantic_ui = (model.semantic_spec or {}).get("ui_metadata") or {}
+    ui = model.ui_metadata or semantic_ui
+    if config := ui.get("time_dimension") or semantic_ui.get("time_dimension"):
+        return {**ui, "time_dimension": fixed_time_contract(config, model.semantic_spec)}
+    return ui
+
+
+def validate_fixed_time_inputs(config: dict, *sources: dict) -> None:
+    """Check supplied and frozen inputs before merging or replaying them."""
+    horizon = config.get("default_horizon")
+    if config.get("policy") != "fixed" or not horizon:
+        return
+    time_fields = {"horizon", "interval_minutes", "delta_t", "time_step_seconds", config.get("label_set")}
+    for source in sources:
+        if time_fields.isdisjoint(source):
+            continue
+        if "horizon" in source and not _numbers_match(source["horizon"], horizon):
+            _raise_detail(
+                "当前模型为固定时段模型，不支持运行时修改 horizon。",
+                [{"field": "horizon", "error": "fixed_horizon_override", "expected": horizon, "actual": source["horizon"]}],
+            )
+        _apply_horizon_metadata(dict(source), config, horizon, set(source))
 
 
 def resolve_time_dimension_config(
@@ -34,7 +89,7 @@ def resolve_time_dimension_config(
         config = _time_dimension_from_ui_metadata(source)
         if config:
             return _normalize_config(
-                config,
+                fixed_time_contract(config, semantic_spec),
                 runtime_parameters,
                 available_sets=_available_set_names(semantic_spec, component_spec, generic_spec),
             )
@@ -46,7 +101,7 @@ def resolve_time_dimension_config(
         runtime_parameters=runtime_parameters,
     )
     return _normalize_config(
-        inferred,
+        fixed_time_contract(inferred, semantic_spec),
         runtime_parameters,
         available_sets=_available_set_names(semantic_spec, component_spec, generic_spec),
     )
@@ -54,7 +109,6 @@ def resolve_time_dimension_config(
 
 def duration_hours(parameters: dict[str, Any]) -> float:
     """Resolve the already-normalized physical duration, never coerce null to zero."""
-    import math
     values = [(key, float(parameters[key]) / divisor) for key, divisor in
               (("delta_t", 1), ("interval_minutes", 60), ("time_step_seconds", 3600))
               if parameters.get(key) is not None]
@@ -284,6 +338,7 @@ def _apply_horizon_metadata(params: dict, config: dict, horizon: int, provided_k
     label_set = str(config.get("label_set") or "")
     if not label_set or config.get("label_generation") != "auto":
         return
+    generated = _generate_time_labels(horizon, params.get("interval_minutes") or config.get("interval_minutes"), str(config.get("label_format") or "HH:mm"))
     if label_set in provided_keys:
         labels = params.get(label_set)
         actual = len(labels) if isinstance(labels, (list, dict)) else None
@@ -292,8 +347,13 @@ def _apply_horizon_metadata(params: dict, config: dict, horizon: int, provided_k
                 f"当前调度时段 horizon={horizon}，但参数 {label_set} 实际提供 {actual if actual is not None else '非数组'} 个标签，需要 {horizon} 个标签。",
                 [{"field": label_set, "error": "time_labels_length_mismatch", "expected": horizon, "actual": actual}],
             )
+        if config.get("policy") == "fixed" and labels != generated:
+            _raise_detail(
+                f"{label_set} 与模型固定时间轴不一致，请使用模型生成的时段标签。",
+                [{"field": label_set, "error": "fixed_time_labels_mismatch", "expected": generated, "actual": labels}],
+            )
         return
-    params[label_set] = _generate_time_labels(horizon, params.get("interval_minutes") or config.get("interval_minutes"), str(config.get("label_format") or "HH:mm"))
+    params[label_set] = generated
 
 
 def _mapping_value(mapping: Any, horizon: int) -> Any:
@@ -305,6 +365,8 @@ def _mapping_value(mapping: Any, horizon: int) -> Any:
 
 
 def _numbers_match(actual: Any, expected: Any) -> bool:
+    if isinstance(actual, bool):
+        return False
     try:
         return abs(float(actual) - float(expected)) <= 1e-8
     except (TypeError, ValueError):

@@ -1,5 +1,6 @@
 import { ContextNote } from '../../../components/ContextNote';
-import { Alert, Button, Card, Collapse, Descriptions, Input, Segmented, Select, Space, Table, Tabs, Tag, message } from 'antd';
+import { Alert, Button, Card, Collapse, Descriptions, Input, Segmented, Select, Space, Tabs, Tag, message } from 'antd';
+import { ResizableTable as Table } from '../../../components/ResizableTable';
 import type { ColumnsType } from 'antd/es/table';
 import { useEffect, useMemo, useState } from 'react';
 import type { ModelDraft } from '../stores/modelCreationStore';
@@ -271,13 +272,13 @@ export function Step4RuntimeParams({ draft, onChange }: { draft: ModelDraft; onC
       <Card size="small" title="时间维度摘要">
         <Descriptions size="small" column={3}>
           <Descriptions.Item label="时间策略">{draft.time_dimension.policy === 'fixed' ? '固定时段' : draft.time_dimension.policy === 'runtime_variable' ? (draft.time_dimension.allowed_horizons?.length ? '候选时段切换' : '运行时自由调整') : draft.time_dimension.policy === 'data_derived' ? '由输入数据推导（试验能力）' : '非时序模型'}</Descriptions.Item>
-          {draft.time_dimension.enabled && <Descriptions.Item label="默认 horizon">{draft.time_dimension.default_horizon ?? '-'}</Descriptions.Item>}
+          {draft.time_dimension.enabled && <Descriptions.Item label="默认时段数">{draft.time_dimension.default_horizon ?? '-'}</Descriptions.Item>}
           {draft.time_dimension.allowed_horizons?.length ? <Descriptions.Item label="候选值">{draft.time_dimension.allowed_horizons.join('、')}</Descriptions.Item> : null}
           {draft.time_dimension.allowed_horizons?.length ? <Descriptions.Item label="候选粒度">{draft.time_dimension.allowed_horizons.map(horizon => `${horizon}点=${draft.time_dimension.interval_minutes_by_horizon?.[String(horizon)] ?? '-'}分钟`).join('；')}</Descriptions.Item> : null}
           {draft.time_dimension.enabled && <Descriptions.Item label="时间集合">{draft.time_dimension.time_set || 'time'}</Descriptions.Item>}
           {draft.time_dimension.enabled && <Descriptions.Item label="状态集合">{draft.time_dimension.state_time_set || '未启用'}</Descriptions.Item>}
           {draft.time_dimension.enabled && <Descriptions.Item label="默认粒度">{draft.time_dimension.interval_minutes || draft.time_dimension.interval_minutes_by_horizon?.[String(draft.time_dimension.default_horizon)] || '-'} 分钟</Descriptions.Item>}
-          {draft.time_dimension.enabled && !draft.time_dimension.allowed_horizons?.length && <Descriptions.Item label="delta_t">{draft.time_dimension.delta_t ?? (draft.time_dimension.interval_minutes ? draft.time_dimension.interval_minutes / 60 : '-')}</Descriptions.Item>}
+          {draft.time_dimension.enabled && !draft.time_dimension.allowed_horizons?.length && <Descriptions.Item label="时段长度（小时）">{draft.time_dimension.delta_t ?? (draft.time_dimension.interval_minutes ? draft.time_dimension.interval_minutes / 60 : '-')}</Descriptions.Item>}
         </Descriptions>
       </Card>
       {functionMappings.length > 0 && (

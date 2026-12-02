@@ -22,7 +22,7 @@ test('string sequences render their model defaults as text instead of blank nume
   const stringField = { ...makeField(['workload'], 'array', { workload: ['inference', 'training'] }), code: 'workload', defaultValue: ['inference', 'training'] };
   const change = vi.fn();
   render(<ParameterEditor field={stringField} value={['inference', 'training']} originalValue={['inference', 'training']} onChange={change} />);
-  expect(screen.getByText('集合成员')).toBeInTheDocument();
+  expect(screen.getByRole('columnheader', { name: '集合成员' })).toBeInTheDocument();
   expect(screen.queryByText('时间标签')).not.toBeInTheDocument();
   expect(screen.queryByText('workload 成员')).not.toBeInTheDocument();
   expect(screen.getByLabelText('运行数据 inference')).toHaveValue('inference');
@@ -65,8 +65,8 @@ test('inline matrix headers stay in normal flow while the task drawer scrolls', 
 test('time label sets distinguish the row index from the editable label', () => {
   const field = { ...makeField(['time'], 'array', { time: ['0', '1'] }), code: 'time_labels', defaultValue: ['00:00', '01:00'] };
   render(<ParameterEditor field={field} value={['00:00', '01:00']} expectedLength={2} timeSet="time" labelSet="time_labels" onChange={vi.fn()} />);
-  expect(screen.getByText('时段索引')).toBeInTheDocument();
-  expect(screen.getByText('时间标签')).toBeInTheDocument();
+  expect(screen.getByRole('columnheader', { name: '时段索引' })).toBeInTheDocument();
+  expect(screen.getByRole('columnheader', { name: '时间标签' })).toBeInTheDocument();
   expect(screen.getByLabelText('运行数据 0')).toHaveValue('00:00');
 });
 
@@ -75,7 +75,7 @@ test('fixed set members are displayed as contract-owned read-only values', () =>
   render(<ParameterEditor field={field} value={['inference', 'training']} onChange={vi.fn()} />);
   expect(screen.getByText('集合成员由模型契约提供')).toBeInTheDocument();
   expect(document.querySelector('.parameter-notice')).toBeInTheDocument();
-  expect(screen.getByText('集合成员（只读）')).toBeInTheDocument();
+  expect(screen.getByRole('columnheader', { name: '集合成员（只读）' })).toBeInTheDocument();
   expect(screen.getByText('inference')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: '清 空' })).not.toBeInTheDocument();
   expect(screen.queryByLabelText('运行数据 inference')).not.toBeInTheDocument();

@@ -2,6 +2,7 @@ name: real-e2e-release-gate
 
 on:
   push:
+    branches: ['codex/production-acceptance-*']
     tags: ['v*']
   workflow_dispatch:
 
@@ -15,7 +16,7 @@ permissions:
 jobs:
   real-e2e:
     name: Controlled Real E2E
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
       OPTIFORGE_SYNC_JOBS: 'true'
@@ -31,7 +32,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.13.5'
+          python-version: '3.12'
           cache: pip
       - run: pip install -r requirements.txt
       - run: npm ci

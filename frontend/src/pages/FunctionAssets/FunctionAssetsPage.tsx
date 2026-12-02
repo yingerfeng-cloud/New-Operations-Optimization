@@ -1,6 +1,7 @@
 import { ContextNote } from '../../components/ContextNote';
 import { MoreOutlined } from '@ant-design/icons';
-import { Alert, Button, Card, Col, Collapse, Descriptions, Drawer, Dropdown, Form, Input, InputNumber, Row, Segmented, Select, Space, Table, Tag, Typography, Upload, message } from 'antd';
+import { Alert, Button, Card, Col, Collapse, Descriptions, Drawer, Dropdown, Form, Input, InputNumber, Row, Segmented, Select, Space, Tag, Typography, Upload, message } from 'antd';
+import { ResizableTable as Table } from '../../components/ResizableTable';
 import { useMemo, useState } from 'react';
 import { LazyEChart } from '../../components/LazyEChart';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -770,7 +771,6 @@ export function FunctionAssetsPage() {
       <PageHeader
         title="函数/曲线资产中心"
         description="管理组件化运筹模型可复用的分段线性曲线、二维曲面和求解策略。"
-        extra={<Space><Button onClick={startImport}>导入 CSV</Button><Button type="primary" onClick={startCreate}>新建函数资产</Button></Space>}
       />
       <MetricGrid columns={3}>
         <MetricCard title="资产总数" value={rows.length} description={`${oneDimCount} 条一维曲线 / ${twoDimCount} 个二维曲面`} tone="blue" />
@@ -778,7 +778,7 @@ export function FunctionAssetsPage() {
          <MetricCard title="异常资产" value={invalidCount} description={invalidCount ? '需要修正' : '暂无异常'} tone={invalidCount ? 'red' : 'neutral'} />
       </MetricGrid>
 
-      <Card className="content-card section-gap" title="函数与曲线资产">
+      <Card className="content-card section-gap" title="函数与曲线资产" extra={<div className="page-hero-actions section-heading-actions"><Button onClick={startImport}>导入 CSV</Button><Button type="primary" onClick={startCreate}>新建函数资产</Button></div>}>
         <Table<FunctionAsset>
           rowKey="function_id"
           loading={list.isLoading}
@@ -823,14 +823,18 @@ export function FunctionAssetsPage() {
       </Card>
 
       <Drawer
+        className="function-asset-drawer"
         size="large"
         open={editing || importing || !!selected || !!validation || !!preview}
         onClose={() => { setEditing(false); setImporting(false); setSelected(undefined); setValidation(undefined); setPreview(undefined); }}
         title={drawerTitle}
+        footer={editing ? <Space className="function-asset-actions"><Button onClick={() => setEditing(false)}>取消</Button><Button type="primary" form="function-asset-edit" htmlType="submit" loading={save.isPending}>保存</Button></Space>
+          : importing ? <Space className="function-asset-actions"><Button onClick={() => setImporting(false)}>取消</Button><Button type="primary" form="function-asset-import" htmlType="submit" loading={importCsv.isPending}>导入为草稿</Button></Space>
+          : selected ? <Space className="function-asset-actions"><Button aria-label="编辑" onClick={() => startEdit(selected)}>编辑</Button><Button aria-label="校验" onClick={() => validate.mutate(selected)}>校验</Button><Button aria-label="预览" type="primary" disabled={selected.validation_status === 'invalid'} onClick={() => runPreview.mutate(selected)}>预览</Button></Space> : undefined}
         {...drawerRuntimeProps}
       >
         {editing ? (
-          <Form form={form} layout="vertical" onFinish={submitAsset}>
+          <Form id="function-asset-edit" className="function-asset-form" form={form} layout="vertical" onFinish={submitAsset}>
             {conflict && <Alert type="warning" showIcon title={`保存冲突：函数库已更新到 r${conflict.revision}`} description={<Space orientation="vertical" style={{ width: '100%' }}>
               <Typography.Text>当前编辑仍保留。比较下列内容后，可明确选择以最新修订为保存基线；随后点击保存才会创建新修订。</Typography.Text>
               <Collapse items={[{ key: 'function-conflict-diff', label: '比较本机编辑与最新修订', children: <pre>{JSON.stringify({
@@ -875,7 +879,8 @@ export function FunctionAssetsPage() {
               <Col span={24}><Form.Item name="description" label="说明"><Input /></Form.Item></Col>
             </Row>
             <Collapse
-              className="section-gap"
+              className="function-asset-disclosure section-gap"
+              ghost
               items={[{
                 key: 'advanced',
                 label: '高级配置',
@@ -917,11 +922,10 @@ export function FunctionAssetsPage() {
                 ]}
               />
             </Card>
-            <Collapse className="section-gap" items={[{ key: 'debug', label: '高级 JSON 调试', children: <Form.Item name="points_json" label="点 JSON"><Input.TextArea rows={8} onBlur={event => setManualPoints(parsePointText(event.target.value))} /></Form.Item> }]} />
-            <Space><Button onClick={() => setEditing(false)}>取消</Button><Button type="primary" htmlType="submit" loading={save.isPending}>保存</Button></Space>
+            <Collapse ghost className="function-asset-disclosure section-gap" items={[{ key: 'debug', label: '高级 JSON 调试', children: <Form.Item className="function-json-field" name="points_json"><Input.TextArea aria-label="点 JSON" rows={8} onBlur={event => setManualPoints(parsePointText(event.target.value))} /></Form.Item> }]} />
           </Form>
         ) : importing ? (
-          <Form form={importForm} layout="vertical" onFinish={submitCsv}>
+          <Form id="function-asset-import" className="function-asset-form" form={importForm} layout="vertical" onFinish={submitCsv}>
             <Row gutter={12}>
               <Col span={12}><Form.Item name="name" label="资产名称" rules={[{ required: true }]}><Input /></Form.Item></Col>
               <Col span={12}><Form.Item name="function_type" label="函数类型" rules={[{ required: true }]}><Select options={[{ value: 'piecewise_1d', label: '一维曲线 y=f(x)' }, { value: 'piecewise_2d', label: '二维曲面 z=f(x,y)' }]} onChange={onImportTypeChange} /></Form.Item></Col>
@@ -941,7 +945,8 @@ export function FunctionAssetsPage() {
               {importType === 'piecewise_2d' && <Col span={8}><Form.Item name="z_unit" label="z 单位"><Input /></Form.Item></Col>}
             </Row>
             <Collapse
-              className="section-gap"
+              className="function-asset-disclosure section-gap"
+              ghost
               items={[{
                 key: 'advanced',
                 label: '高级配置',
@@ -997,17 +1002,16 @@ export function FunctionAssetsPage() {
                 </>
               )}
             </Card>
-            <Space className="section-gap"><Button onClick={() => setImporting(false)}>取消</Button><Button type="primary" htmlType="submit" loading={importCsv.isPending}>导入为草稿</Button></Space>
           </Form>
         ) : selected ? (
           <Space orientation="vertical" size={16} style={{ width: '100%' }}>
-            <Descriptions bordered size="small" column={2}>
-              <Descriptions.Item label="函数 ID">{selected.function_id}</Descriptions.Item>
-              <Descriptions.Item label="业务展示名">{selected.name || selected.function_id}</Descriptions.Item>
+            <Descriptions className="function-asset-summary" bordered size="small" column={{ xs: 1, sm: 1, md: 2 }}>
+              <Descriptions.Item label="函数 ID" span="filled">{selected.function_id}</Descriptions.Item>
+              <Descriptions.Item label="业务展示名" span="filled">{selected.name || selected.function_id}</Descriptions.Item>
               <Descriptions.Item label="类型">{functionTypeText(selected.function_type)}</Descriptions.Item>
               <Descriptions.Item label="校验状态"><Tag color={validationColor(selected.validation_status)}>{validationText(selected.validation_status)}</Tag></Descriptions.Item>
               <Descriptions.Item label="求解策略">{solveStrategyText(selected.solve_strategy)}</Descriptions.Item>
-              <Descriptions.Item label="引用记录数（模型版本与任务）">{(selected.referenced_by || []).length}</Descriptions.Item>
+              <Descriptions.Item label={<span title="模型版本与任务的引用记录数">引用记录数</span>}>{(selected.referenced_by || []).length}</Descriptions.Item>
               <Descriptions.Item label="错误 / 警告">{(selected.validation_errors || []).length} / {(selected.validation_warnings || []).length}</Descriptions.Item>
             </Descriptions>
 
@@ -1097,27 +1101,24 @@ export function FunctionAssetsPage() {
 
             {(selected.referenced_by || []).length > 0 && (
               <Table
+                className="function-reference-table"
                 size="small"
                 pagination={false}
                 rowKey={row => `${row.asset_type}-${row.model_id}-${row.task_id || ''}-${row.function_revision}`}
                 dataSource={selected.referenced_by || []}
                 columns={[
-                  { title: '模型', dataIndex: 'model_name' },
-                  { title: '模型 ID', dataIndex: 'model_id' },
-                  { title: '模型版本', dataIndex: 'model_version' },
-                  { title: '使用函数修订', dataIndex: 'function_revision' },
-                  { title: '状态', render: (_, row) => row.asset_type === 'task' ? `任务 ${row.task_id}` : row.is_active_version ? '当前正式版本' : row.model_status || '历史记录' },
-                  { title: '组件使用次数', dataIndex: 'component_use_count' },
-                  { title: '引用时间', dataIndex: 'referenced_at' },
+                  { title: '模型', dataIndex: 'model_name', width: 220, ellipsis: true },
+                  { title: '模型 ID', dataIndex: 'model_id', width: 300, ellipsis: true },
+                  { title: '模型版本', dataIndex: 'model_version', width: 140, ellipsis: true },
+                  { title: '使用函数修订', dataIndex: 'function_revision', width: 130 },
+                  { title: '状态', width: 220, ellipsis: true, render: (_, row) => row.asset_type === 'task' ? `任务 ${row.task_id}` : row.is_active_version ? '当前正式版本' : row.model_status || '历史记录' },
+                  { title: '组件使用次数', dataIndex: 'component_use_count', width: 130 },
+                  { title: '引用时间', dataIndex: 'referenced_at', width: 180 },
                 ]}
+                scroll={{ x: 1320 }}
               />
             )}
-            <Collapse items={[{ key: 'debug', label: '高级调试', children: <Typography.Text code>{JSON.stringify({ points: selected.points, points_2d: selected.points_2d, triangles: selected.triangles, validation, diagnostics: selected.diagnostics, surface_diagnostics: selected.surface_diagnostics }, null, 2)}</Typography.Text> }]} />
-            <Space>
-              <Button aria-label="编辑" onClick={() => startEdit(selected)}>编辑</Button>
-              <Button aria-label="校验" onClick={() => validate.mutate(selected)}>校验</Button>
-              <Button aria-label="预览" type="primary" disabled={selected.validation_status === 'invalid'} onClick={() => runPreview.mutate(selected)}>预览</Button>
-            </Space>
+            <Collapse ghost className="function-asset-disclosure" items={[{ key: 'debug', label: '高级调试', children: <pre className="function-debug-json">{JSON.stringify({ points: selected.points, points_2d: selected.points_2d, triangles: selected.triangles, validation, diagnostics: selected.diagnostics, surface_diagnostics: selected.surface_diagnostics }, null, 2)}</pre> }]} />
           </Space>
         ) : null}
       </Drawer>

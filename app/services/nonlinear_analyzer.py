@@ -7,6 +7,7 @@ from copy import deepcopy
 from typing import Any
 
 from app.model_components.formula_contracts import formula_expression, participates_in_solve
+from app.variable_domains import is_integer_variable as declared_integer_variable, variable_type
 
 
 GENERAL_NONLINEAR_FUNCTIONS = {"exp", "log", "sin", "cos", "sqrt", "tan"}
@@ -37,12 +38,17 @@ def analyze_expression(
         tree = ast.parse(_pythonize_expression(text), mode="eval")
     except SyntaxError:
         return []
-    if not variable_names:
+    if variables is None:
         variable_names = _infer_variable_names(tree) - parameter_names
     else:
         variable_names -= parameter_names
     findings: list[dict[str, Any]] = []
     _visit(tree.body, text, variable_names, findings, source, converted, solver_name, has_integer_variables)
+    if str(solver_name or "").lower() == "ipopt" and not has_integer_variables:
+        for finding in findings:
+            if finding.get("nonlinear_type") in {"bilinear", "division", "quadratic", "high_order_power", "general_nonlinear_function"}:
+                finding["supported_by_current_solver"] = True
+                finding["blocking"] = False
     return _deduplicate(findings)
 
 
@@ -50,7 +56,7 @@ def analyze_component_spec(component_spec: dict[str, Any], *, solver_name: str |
     variables = _variables_from_component_spec(component_spec)
     variable_names = {item["name"] for item in variables if item.get("name")}
     parameter_names = _parameter_names_from_component_spec(component_spec)
-    has_integer = any(str(item.get("domain") or "").lower() in {"binary", "integer", "integers"} for item in variables)
+    has_integer = any(declared_integer_variable(item) for item in variables)
     relationships: list[dict[str, Any]] = []
     relationships.extend(_relationships_from_linearized_components(component_spec, solver_name=solver_name))
 
@@ -91,14 +97,15 @@ def analyze_draft(draft: dict[str, Any], *, solver_name: str | None = "HiGHS") -
                 has_integer_variables=has_integer,
             )
         )
-    component_spec = (draft.get("advanced") or {}).get("component_spec") or draft.get("component_spec") or {}
-    if component_spec:
-        component_spec = {
-            **component_spec,
-            "parameters": list(component_spec.get("parameters") or semantic.get("parameters") or []),
-            "variables": list(component_spec.get("variables") or semantic.get("variables") or []),
-        }
-        relationships.extend(analyze_component_spec(component_spec, solver_name=solver_name).get("relationships") or [])
+    cached_spec = (draft.get("advanced") or {}).get("component_spec") or draft.get("component_spec") or {}
+    # The editable draft is canonical. Archived compiled expressions/components
+    # must not reappear after the user removes or changes them.
+    component_spec = {
+        "parameters": list(semantic.get("parameters") or []),
+        "variables": list(semantic.get("variables") or []),
+        "components": [] if (draft.get("basic_info") or {}).get("builder_mode") == "generic_linear" else list(draft.get("components", cached_spec.get("components") or [])),
+    }
+    relationships.extend(analyze_component_spec(component_spec, solver_name=solver_name).get("relationships") or [])
     return build_nonlinear_report(relationships)
 
 
@@ -166,7 +173,9 @@ def _visit(
             )
         elif isinstance(node.op, ast.Pow) and _degree(node.left, variables) > 0:
             exponent = _constant_number(node.right)
-            if exponent == 2:
+            if exponent in {0, 1}:
+                pass
+            elif exponent == 2:
                 findings.append(
                     _finding(
                         expression=expression,
@@ -198,7 +207,7 @@ def _visit(
         fn = node.func.id
         arg_vars = [_variables_in_node(arg, variables) for arg in node.args]
         involved = sorted({item for group in arg_vars for item in group})
-        if fn in GENERAL_NONLINEAR_FUNCTIONS and involved:
+        if fn in GENERAL_NONLINEAR_FUNCTIONS and involved and _degree(node, variables) > 0:
             findings.append(
                 _finding(
                     expression=expression,
@@ -212,7 +221,7 @@ def _visit(
                     message=f"检测到 {fn}(...) 一般非线性函数，本阶段仅保留 NLP 预留策略。",
                 )
             )
-        elif fn not in {"sum", "min", "max"} and involved:
+        elif fn not in {"sum", "min", "max"} and involved and _degree(node, variables) > 0:
             nonlinear_type = "function_2d" if len(node.args) >= 2 else "function_1d"
             strategies = ["piecewise_2d"] if nonlinear_type == "function_2d" else ["piecewise_1d"]
             findings.append(
@@ -236,6 +245,8 @@ def _relationships_from_linearized_components(component_spec: dict[str, Any], *,
     rows: list[dict[str, Any]] = []
     for index, component in enumerate(component_spec.get("components") or []):
         cfg = _component_cfg(component)
+        if not participates_in_solve(cfg):
+            continue
         component_type = str(cfg.get("type") or cfg.get("component_id") or "")
         source = f"component_spec.components[{index}]"
         if component_type in {"function_mapping_component", "piecewise_linear_curve"} and cfg.get("x") and cfg.get("y"):
@@ -295,6 +306,8 @@ def _iter_solve_active_expressions(component_spec: dict[str, Any]):
             yield f"component_spec.objective.terms[{index}]", term
     for component_index, component in enumerate(component_spec.get("components") or []):
         cfg = _component_cfg(component)
+        if not participates_in_solve(cfg):
+            continue
         if str(cfg.get("type") or cfg.get("component_id") or "") in LINEARIZED_COMPONENT_TYPES:
             continue
         for key in ("generated_constraints", "constraints"):
@@ -311,7 +324,7 @@ def _variables_from_component_spec(component_spec: dict[str, Any]) -> list[dict[
     rows = []
     for variable in component_spec.get("variables") or []:
         name = str(variable.get("name") or variable.get("code") or "")
-        domain = str(variable.get("domain") or variable.get("type") or variable.get("variable_type") or "")
+        domain = variable_type(variable)
         rows.append({"name": name, "domain": domain})
     return rows
 
@@ -387,7 +400,12 @@ def _degree(node: ast.AST, variables: set[str]) -> int:
             return 3 if _degree(node.right, variables) else _degree(node.left, variables)
         if isinstance(node.op, ast.Pow):
             exponent = _constant_number(node.right)
-            return int(_degree(node.left, variables) * exponent) if exponent is not None else 3
+            base_degree = _degree(node.left, variables)
+            if base_degree == 0 and _degree(node.right, variables) == 0:
+                return 0
+            if exponent is None or exponent < 0 or not float(exponent).is_integer():
+                return float("inf")
+            return 0 if exponent == 0 else base_degree * exponent
     if isinstance(node, ast.Call):
         if isinstance(node.func, ast.Name) and node.func.id in {"sum", "min", "max"}:
             return max((_degree(arg, variables) for arg in node.args), default=0)
@@ -430,6 +448,9 @@ def _subscript_base(node: ast.Subscript) -> str:
 def _constant_number(node: ast.AST) -> float | None:
     if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
         return float(node.value)
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+        value = _constant_number(node.operand)
+        return (-value if isinstance(node.op, ast.USub) else value) if value is not None else None
     return None
 
 
@@ -441,12 +462,11 @@ def _node_text(node: ast.AST) -> str:
 
 
 def _solver_supports_qp(solver_name: str | None) -> bool:
-    return str(solver_name or "highs").lower() in {"highs", "appsi_highs", "highsappsi"}
+    return False  # The platform has not enabled native QP/MIQP routing.
 
 
 def _is_integer_variable(variable: dict[str, Any]) -> bool:
-    value = str(variable.get("variableType") or variable.get("variable_type") or variable.get("domain") or variable.get("type") or "").lower()
-    return value in {"binary", "integer", "integers"}
+    return declared_integer_variable(variable)
 
 
 def _is_finite_number(value: Any) -> bool:

@@ -1,7 +1,7 @@
 import { Button, Card, Segmented, Tag, Typography } from 'antd';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { getModels } from '../../api/models';
 import { getSystemConfig } from '../../api/systemConfig';
 import { PageHeader } from '../../components/PageHeader';
@@ -55,18 +55,17 @@ export function ScenarioLibraryPage() {
       <PageHeader
         title="业务场景库"
         description="业务场景状态来自系统配置；推荐结果来自该场景下实际可运行的已发布模型。"
-        extra={<Button type="primary" disabled={!scenarios.length} onClick={() => nav('/models/create?mode=new')}>进入建模</Button>}
       />
       {!config.isPending && !scenarios.length && (
         <ConfigurationMissingState
           title="暂无可用业务场景"
           description="尚未配置或所有业务场景均已禁用。请先检查系统字典配置。"
-          action={<Button onClick={() => nav('/settings')}>查看系统配置</Button>}
+          action={<><Button disabled>进入建模</Button> <Button onClick={() => nav('/settings')}>查看系统配置</Button></>}
         />
       )}
       {!!scenarios.length && <>
-        <Card className="content-card">
-          <FilterBar>
+        <Card className="content-card scenario-library-filters">
+          <FilterBar actions={<Button type="primary" onClick={() => nav('/models/create?mode=new')}>进入建模</Button>}>
             <Segmented value={filter} onChange={value => setFilter(String(value))} options={['全部', ...scenarios.map(item => item.name)]} />
             <Segmented value={statusFilter} onChange={value => setStatusFilter(String(value))} options={statusOptions} />
           </FilterBar>
@@ -78,8 +77,11 @@ export function ScenarioLibraryPage() {
               data-testid={`scenario-card-${scenario.id}`}
               key={scenario.id}
               className="content-card scenario-library-card"
-              title={<div className="scenario-card-title"><span className="scenario-card-name" title={scenario.name}>{scenario.name}</span><StatusTag status={scenario.status} /></div>}
-              extra={<Button size="small" onClick={() => nav(`/models/create?mode=new&scenario=${encodeURIComponent(scenario.id)}`)}>创建空白模型</Button>}
+              title={<div className="scenario-card-title"><Link className="scenario-card-name scenario-model-link" title={`查看${scenario.name}下的模型资产`} to={`/models?${new URLSearchParams({ scenario: scenario.id, scene: scenario.name })}`}>{scenario.name}</Link><StatusTag status={scenario.status} /></div>}
+              extra={<div className="scenario-primary-actions">
+                <Button size="small" onClick={() => nav(`/models/create?mode=new&scenario=${encodeURIComponent(scenario.id)}`)}>创建空白模型</Button>
+                {scenario.recommendedModel && <Button type="primary" size="small" onClick={() => nav('/tasks?' + new URLSearchParams({ create: '1', model: scenario.recommendedModel.id, scene: scenario.name }))}>发起测算</Button>}
+              </div>}
             >
               <Typography.Paragraph>{scenario.description || '暂无场景说明'}</Typography.Paragraph>
               <MetricGrid columns={3}>

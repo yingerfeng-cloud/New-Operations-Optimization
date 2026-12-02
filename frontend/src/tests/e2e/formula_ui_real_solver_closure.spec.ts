@@ -101,7 +101,7 @@ test('@real UI authoritative artifacts preserve four boundary semantics through 
   await expect(page.getByText(/8 条全部通过/)).toBeVisible();
   await page.getByRole('button', { name: '编译模型（后端权威）' }).click();
   const compileModal = page.locator('.ant-modal-confirm:visible');
-  await expect(compileModal.locator('.ant-modal-confirm-title')).toHaveText('generic_spec 权威编译成功');
+  await expect(compileModal.locator('.ant-modal-confirm-title')).toHaveText('通用模型结构权威编译成功');
   await compileModal.getByRole('button', { name: '知道了' }).click();
   const saveResponsePromise = page.waitForResponse(response => response.url().endsWith(`/api/models/${seeded.id}`) && response.request().method() === 'PUT');
   await page.getByRole('button', { name: '保存草稿' }).click();
@@ -126,7 +126,9 @@ test('@real UI authoritative artifacts preserve four boundary semantics through 
   await page.getByTestId('model-test-run-button').click();
   const testResponse = await testResponsePromise;
   expect(testResponse.ok(), await testResponse.text()).toBeTruthy();
-  await expect(page.getByText('测试运行结果')).toBeVisible();
+  const testTask = await testResponse.json();
+  await expect.poll(async () => (await (await request.get(`/api/tasks/${testTask.id}`)).json()).status, { timeout: 60_000 }).toBe('SUCCESS');
+  await expect(page.getByText('测试运行结果')).toBeVisible({ timeout: 30_000 });
 
   const publishButton = page.getByRole('button', { name: '发布模型' });
   await expect(publishButton).toBeEnabled();
@@ -149,7 +151,7 @@ test('@real UI authoritative artifacts preserve four boundary semantics through 
   const taskResponse = await taskResponsePromise;
   expect(taskResponse.ok(), await taskResponse.text()).toBeTruthy();
   const task = await taskResponse.json() as Record<string, any>;
-  expect(task.status).toBe('SUCCESS');
+  await expect.poll(async () => (await (await request.get(`/api/tasks/${task.id}`)).json()).status, {timeout: 45_000}).toBe('SUCCESS');
 
   const taskDetail = page.getByRole('dialog', { name: `任务 ${task.id}` });
   await expect(taskDetail).toBeVisible();

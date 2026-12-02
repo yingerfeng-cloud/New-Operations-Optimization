@@ -167,8 +167,8 @@ test('Step5 展示函数资产和 MILP 风险诊断', () => {
       onTest={vi.fn()}
     />,
   );
-  expect(screen.getByText('发布诊断')).toBeInTheDocument();
-  const diagnosisCard = screen.getByText('发布诊断').closest('.ant-card') as HTMLElement;
+  expect(screen.getByText('发布信息')).toBeInTheDocument();
+  const diagnosisCard = screen.getByText('发布信息').closest('.ant-card') as HTMLElement;
   expect(within(diagnosisCard).getByText('3')).toBeInTheDocument();
   expect(screen.getByText('二维 PWL 风险诊断')).toBeInTheDocument();
   expect(screen.getByText('cascade_hydro_power_surface_v1')).toBeInTheDocument();

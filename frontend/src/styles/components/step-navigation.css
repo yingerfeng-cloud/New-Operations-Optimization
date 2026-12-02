@@ -9,3 +9,5 @@
 .step-section-nav-select { display: none; width: 100%; }
 .step-focus-trigger { margin-left: auto; border: 1px solid #b7c9df; background: #fff; color: #344054; }
 
+:root .model-creation-page .step-body-content:not(:has(> .step-section-nav)) { padding-top: 16px; }
+
