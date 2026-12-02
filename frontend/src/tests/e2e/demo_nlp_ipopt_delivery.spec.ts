@@ -11,5 +11,5 @@ test('P4 NLP Ipopt demo route exposes boundary language', async ({ page }) => {
   await expect(page.getByText('Ipopt：可用')).toBeVisible();
   await expect(page.getByText('连续 NLP')).toBeVisible();
   await page.goto('/runtime');
-  await expect(page.getByRole('heading', { name: '求解运行环境' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '求解环境' })).toBeVisible();
 });

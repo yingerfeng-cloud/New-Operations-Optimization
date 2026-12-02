@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, requestErrorMessage, unwrap } from '../../api/client';
 
 interface Report {
-  id: string; task_id: string; revision: number; status: 'pending' | 'approved' | 'rejected'; author: string; can_review?: boolean;
+  id: string; task_id: string; revision: number; status: 'pending' | 'approved' | 'rejected'; author: string; can_review?: boolean; can_resubmit?: boolean;
   events?: Array<{ action: string; actor: string; timestamp: string; comment: string }>;
 }
 const stateText = { pending: '待复核', approved: '已签署归档', rejected: '已退回' };
@@ -36,10 +36,10 @@ export function TaskReportActions({ taskId }: { taskId: string }) {
   if (query.isPending) return <span>正在读取报告记录</span>;
   return <Space orientation="vertical" style={{width:'100%'}}>
     {report && <div><Tag>{stateText[report.status]}</Tag>第 {report.revision} 版 · {report.author}</div>}
-    {(!report || report.status === 'rejected' || report.can_review) &&
+    {(!report || report.status === 'rejected' || report.can_resubmit || report.can_review) &&
       <Input aria-label="复核说明" value={comment} maxLength={2000} placeholder="提交或复核说明" onChange={e => setComment(e.target.value)} />}
     <Space wrap>
-      {(!report || report.status === 'rejected') && <Button type="primary" loading={save.isPending} onClick={() => save.mutate('submit')}>生成报告并提交复核</Button>}
+      {(!report || report.status === 'rejected' || report.can_resubmit) && <Button type="primary" loading={save.isPending} onClick={() => save.mutate('submit')}>生成报告并提交复核</Button>}
       {report && <><Button onClick={() => file.mutate('docx')}>下载 Word 报告</Button><Button onClick={() => file.mutate('json')}>下载复算数据</Button></>}
       {report?.can_review && <><Button type="primary" loading={save.isPending} onClick={() => save.mutate('approve')}>签署归档</Button>
         <Button disabled={!comment.trim()} onClick={() => save.mutate('reject')}>退回复核</Button></>}

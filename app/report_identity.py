@@ -1,7 +1,6 @@
 """Named bearer identities provisioned by the deployment, independently of UI views."""
 import hashlib
 import json
-import os
 import re
 import secrets
 from contextvars import ContextVar
@@ -32,7 +31,7 @@ def authenticate_named(header: str, filename: str) -> Identity:
             raise ValueError
         for row in rows:
             name, role, digest = row["id"], row["role"], row["token_sha256"]
-            if not isinstance(name, str) or not name.strip() or len(name) > 100 or not Identity(name, role).named:
+            if not isinstance(name, str) or name.strip() != name or not name or name in {"共享令牌", "本地试用"} or len(name) > 100 or not Identity(name, role).named:
                 raise ValueError
             if not re.fullmatch(r"[0-9a-f]{64}", digest) or name in names or digest in hashes:
                 raise ValueError
@@ -51,7 +50,7 @@ def authenticate_named(header: str, filename: str) -> Identity:
 
 def authorize_named(actor: Identity, method: str, path: str):
     if method in {"GET", "HEAD"}:
-        if path.startswith(("/api/llm/config", "/api/system-config")) and actor.role != "admin":
+        if path.startswith("/api/llm/config") and actor.role != "admin":
             raise HTTPException(403, "需要管理员权限")
         return
     decision = re.fullmatch(r"/api/(?:reports/[^/]+/decision|agent/v3/approvals/[^/]+/resolve)", path)

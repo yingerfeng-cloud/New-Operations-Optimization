@@ -12,13 +12,13 @@ test('P4 cascade hydro demo route exposes delivery entry points', async ({ page 
   await expect(page.getByText('HiGHS：可用')).toBeVisible();
   await page.goto('/models/m2');
   await expect(page).toHaveURL(/\/models\/m2/);
-  await expect(page.getByRole('heading', { name: '模型资产中心' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '模型资产' })).toBeVisible();
 
   await page.goto('/services');
-  await expect(page.getByText('模型服务治理与在线调用')).toBeVisible();
+  await expect(page.getByRole('heading', { name: '模型服务', exact: true })).toBeVisible();
   await page.goto('/results');
-  await expect(page.getByRole('heading', { name: '结果报告库' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '结果分析' })).toBeVisible();
   await page.goto('/agents');
-  await expect(page.getByText('Agent 工作台', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Agent 工作台', exact: true })).toBeVisible();
   await expect(page.getByPlaceholder('给 Agent 发消息')).toBeVisible();
 });

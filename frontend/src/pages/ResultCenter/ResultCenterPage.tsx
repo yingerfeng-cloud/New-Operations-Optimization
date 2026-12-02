@@ -74,9 +74,9 @@ export function ResultCenterPage() {
     <>
       <PageHeader title="结果报告库" description="查看任务结果、下载带来源的报告，并追溯复核记录。" />
       <MetricGrid columns={3}>
-        <MetricCard title="归档报告" value={list.data === undefined ? '—' : rows.length} description="可查看的求解结果" tone="blue" />
-        <MetricCard title="模型种类" value={list.data === undefined ? '—' : coveredModels} description="当前归档涉及的模型" tone="green" />
-        <MetricCard title="最近完成" value={latestFinishedText} description="最新报告归档时间" tone="amber" />
+        <MetricCard title="求解结果" value={list.data === undefined ? '—' : rows.length} description="可查看的求解结果" tone="blue" />
+        <MetricCard title="模型种类" value={list.data === undefined ? '—' : coveredModels} description="求解结果涉及的模型" tone="green" />
+        <MetricCard title="最近完成" value={latestFinishedText} description="最近一次求解完成时间" tone="amber" />
       </MetricGrid>
       <Card className="content-card section-gap" title="结果列表">
         <QueryState query={list} title="结果列表">

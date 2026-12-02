@@ -162,6 +162,8 @@ export async function mockApi(page: Page) {
     } else if (url.includes('/api/tasks/OPT-BROWSER-1/result')) body = { ...resultSample, task_id: 'OPT-BROWSER-1' };
     else if (url.includes('/api/tasks/OPT-SUCCESS/result')) body = resultSample;
     else if (url.includes('/api/tasks/OPT-BROWSER-1')) body = taskState;
+    else if (url.endsWith('/report') && method === 'GET') body = null;
+    else if (url.endsWith('/api/reports/archive')) body = [];
     else if (url.endsWith('/api/results')) body = [resultSample, { ...resultSample, task_id: 'OPT-BROWSER-1' }];
     else if (url.includes('/api/results/OPT-BROWSER-1')) body = { ...resultSample, task_id: 'OPT-BROWSER-1' };
     else if (url.includes('/api/results/OPT-SUCCESS')) body = resultSample;

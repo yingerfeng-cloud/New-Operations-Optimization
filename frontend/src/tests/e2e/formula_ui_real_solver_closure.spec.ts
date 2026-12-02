@@ -149,7 +149,7 @@ test('@real UI authoritative artifacts preserve four boundary semantics through 
   const taskResponse = await taskResponsePromise;
   expect(taskResponse.ok(), await taskResponse.text()).toBeTruthy();
   const task = await taskResponse.json() as Record<string, any>;
-  expect(task.status).toBe('SUCCESS');
+  await expect.poll(async () => (await (await request.get(`/api/tasks/${task.id}`)).json()).status, {timeout: 45_000}).toBe('SUCCESS');
 
   const taskDetail = page.getByRole('dialog', { name: `任务 ${task.id}` });
   await expect(taskDetail).toBeVisible();

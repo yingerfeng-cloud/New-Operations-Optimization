@@ -42,6 +42,10 @@ DEFAULT_SYSTEM_CONFIG: dict[str, Any] = {
 @router.get("")
 def get_system_config() -> dict[str, Any]:
     config = _merged_config()
+    from app.report_identity import current_identity
+    actor = current_identity.get()
+    if actor.named and actor.role != "admin":
+        return {"dictionaries": config["dictionaries"], "version": config.get("version")}
     with STORE.lock:
         if (
             STORE.system_config.get("dictionaries") != config.get("dictionaries")

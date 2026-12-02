@@ -5,7 +5,8 @@ test('formula management supports search copy disable ordering diff and bulk aut
   await mockApi(page);
   await page.goto('/models/create?mode=template&template=economic_dispatch');
   await expect(page.getByText('从模板创建模型').first()).toBeVisible();
-  await page.getByRole('button', { name: /数学展开/ }).click();
+  await expect(page.locator('[data-field-code="name"] input')).toHaveValue('经济调度');
+  await page.getByRole('button', { name: /3 数学展开/ }).click();
   await expect(page.getByText('公式管理工作台')).toBeVisible();
 
   await page.getByLabel('搜索公式').fill('load');

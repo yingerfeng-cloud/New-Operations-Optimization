@@ -181,8 +181,9 @@ def summary(db, row):
     actor = current_identity.get()
     e = json.loads(row["evidence"])
     return {**{k:row[k] for k in ("id", "task_id", "attempt", "revision", "author", "status", "digest", "artifact_sha256")},
+            "can_resubmit": actor.named and actor.role in {"operator", "admin"} and row["status"] == "pending" and row["author"] in {"共享令牌", "本地试用"},
             "events": events(db, row["id"]), "can_review": row["status"] == "pending" and actor.role in {"reviewer","admin"}
-            and actor.name not in {row["author"], e.get("submitted_by")}}
+            and row["author"] not in {"共享令牌", "本地试用"} and actor.name not in {row["author"], e.get("submitted_by")}}
 
 
 def submit(task_id, comment):
@@ -194,7 +195,10 @@ def submit(task_id, comment):
     with closing(database()) as db, db:
         db.execute("BEGIN IMMEDIATE")
         last = db.execute("SELECT * FROM reports WHERE task_id=? AND attempt=? ORDER BY revision DESC LIMIT 1", (task_id, e["attempt_id"])).fetchone()
-        if last and last["status"] != "rejected":
+        if last and last["status"] == "pending" and actor.named and last["author"] in {"共享令牌", "本地试用"}:
+            db.execute("UPDATE reports SET status='rejected' WHERE id=?", (last["id"],))
+            event(db, last["id"], "替换试用草稿", "改由实名提交人复核")
+        elif last and last["status"] != "rejected":
             return summary(db, last)
         rid = "RPT-" + uuid.uuid4().hex
         revision = 1 if last is None else last["revision"] + 1
@@ -211,6 +215,8 @@ def decide(rid, decision, comment):
         row = find(db, rid)
         e = json.loads(row["evidence"])
         reviewable(actor, {row["author"], e.get("submitted_by")})
+        if row["author"] in {"共享令牌", "本地试用"}:
+            raise HTTPException(409, "请先由实名提交人重新提交试用草稿")
         if row["status"] != "pending":
             raise HTTPException(409, "该版本已经完成复核")
         if decision == "reject" and not comment.strip():
@@ -237,8 +243,10 @@ def document(rid, evidence=False):
 
 
 def for_task(task_id):
+    from app.services.job_service import job_service
+    attempt = job_service.get_task(task_id).attempt_id
     with closing(database()) as db:
-        row = db.execute("SELECT * FROM reports WHERE task_id=? ORDER BY rowid DESC LIMIT 1", (task_id,)).fetchone()
+        row = db.execute("SELECT * FROM reports WHERE task_id=? AND attempt=? ORDER BY revision DESC LIMIT 1", (task_id, attempt)).fetchone()
         return summary(db, row) if row else None
 
 

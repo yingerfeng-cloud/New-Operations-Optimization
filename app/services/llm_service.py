@@ -945,8 +945,8 @@ class LLMService:
         config = self.config()
         detail = exc.detail if exc else None
         http_status = exc.status_code if exc else None
-        if isinstance(detail, dict) and "http_status" in detail:
-            http_status = detail.get("http_status")
+        if isinstance(detail, dict):
+            http_status = detail.get("provider_status") or detail.get("http_status") or http_status
         return {
             "provider": config.get("provider"),
             "base_url": config.get("base_url"),

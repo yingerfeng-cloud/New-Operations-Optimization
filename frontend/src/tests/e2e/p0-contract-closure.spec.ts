@@ -178,7 +178,7 @@ test('runtime workspace groups fields, navigates issues and edits a matrix in fo
 test('runtime workspace reuses compatible historical parameters without overwriting system time fields', async ({ page }) => {
   await setup(page);
   await page.route('**/api/tasks', route => route.request().method() === 'GET' ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: 'H1', model_id: 'grouped', model: '运行数据工作台模型', scene: '测试场景', solver: 'HiGHS', status: 'SUCCESS', progress: 100, cost: 0, created_at: '2026-07-15', finished_at: '2026-07-15', horizon: 2 }]) }) : route.fallback());
-  await page.route('**/api/tasks/H1', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'H1', model_id: 'grouped', model: '运行数据工作台模型', scene: '测试场景', solver: 'HiGHS', status: 'SUCCESS', progress: 100, cost: 0, created_at: '2026-07-15', finished_at: '2026-07-15', horizon: 2, runtime_parameters: { horizon: 99, load_forecast: [10, 12], unit_limit: [[1, 2], [3, 4]] } }) }));
+  await page.route('**/api/tasks/H1', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'H1', model_id: 'grouped', model: '运行数据工作台模型', scene: '测试场景', solver: 'HiGHS', status: 'SUCCESS', progress: 100, cost: 0, created_at: '2026-07-15', finished_at: '2026-07-15', horizon: 2, runtime_parameters: { horizon: 2, time: [0, 1], load_forecast: [10, 12], unit_limit: [[1, 2], [3, 4]] } }) }));
   await selectModel(page, '运行数据工作台模型');
   await page.getByRole('button', { name: '从历史任务载入' }).click();
   await expect(page.getByRole('dialog', { name: '从历史任务载入运行参数' }).getByRole('cell', { name: 'H1' }).first()).toBeVisible();

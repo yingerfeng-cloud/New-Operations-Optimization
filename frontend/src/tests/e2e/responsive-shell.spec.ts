@@ -6,7 +6,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 
     await page.setViewportSize(viewport);
     await mockApi(page);
     await page.goto('/tasks');
-    await expect(page.getByRole('heading', { name: '任务调度中心' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: viewport.width < 768 ? '任务调度中心' : '求解任务' })).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(1);
     if (viewport.width < 1024) {

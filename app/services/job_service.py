@@ -196,6 +196,8 @@ class JobService:
 
     def _prepare_request(self, req: SolveRequest, *, testing_model=None) -> None:
         supplied_parameters = (req.parameters, req.runtime_parameters, req.payload)
+        from app.services.market_calendar import validate_calendar_sources
+        validate_calendar_sources(*supplied_parameters)
         user_parameter_keys = set(req.parameters or {})
         user_runtime_keys = set(req.runtime_parameters or {})
         user_payload_keys = set(req.payload or {})

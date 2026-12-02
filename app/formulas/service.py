@@ -302,8 +302,8 @@ class FormulaAnalyzer:
                 raw_indices = _subscript_items(node.slice)
                 for position, raw_index in enumerate(raw_indices[: len(symbol.dimensions)]):
                     base = raw_index.left if isinstance(raw_index, ast.BinOp) else raw_index
-                    if isinstance(base, ast.Name) and base.id not in aliases and base.id not in self.sets:
-                        expected_set = symbol.dimensions[position]
+                    expected_set = symbol.dimensions[position]
+                    if isinstance(base, ast.Name) and base.id not in aliases and (base.id == expected_set or base.id not in self.sets):
                         aliases[base.id] = expected_set
                         self.aliases.setdefault(base.id, expected_set)
                         if not any(item["alias"] == base.id for item in self.scope):

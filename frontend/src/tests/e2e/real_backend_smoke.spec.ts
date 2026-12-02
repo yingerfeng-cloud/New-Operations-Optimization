@@ -15,7 +15,7 @@ async function chooseOption(page: Page, select: Locator, name: string | RegExp) 
 async function fillFormulaEditor(page: Page, value: string) {
   const editor = page.getByRole('dialog', { name: '公式编辑器' }).getByLabel('公式表达式').locator('.cm-content');
   await editor.click();
-  await page.keyboard.press('Control+A');
+  await page.keyboard.press('ControlOrMeta+A');
   await page.keyboard.insertText(value);
 }
 
@@ -46,9 +46,9 @@ test('@real real backend smoke creates generic model draft and runs backend test
   await page.goto('/models/create?mode=new');
   await expect(page.locator('[data-field-code="name"] input')).toBeVisible();
 
-  const scenarioSelect = page.locator('.ant-form-item').filter({ hasText: '业务场景' }).locator('.ant-select').first();
-  await expect(scenarioSelect).toBeVisible();
-  await chooseOption(page, scenarioSelect, '日前机组组合优化');
+  const scenarioSelect = page.getByRole('combobox', { name: '当前场景' });
+  await scenarioSelect.click();
+  await page.locator('.ant-select-item-option-content').getByText('日前机组组合优化', { exact: true }).click();
   await page.locator('[data-field-code="name"] input').fill('真实后端 UI Smoke');
   await page.getByText('高级编辑：模型编码', { exact: true }).click();
   await page.locator('[data-field-code="model_code"] input').fill(`real_backend_smoke_${Date.now()}`);

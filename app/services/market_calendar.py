@@ -64,23 +64,36 @@ def instant(value, field):
 
 def apply_task_calendar(request):
     payload = request.payload
-    config = (payload.get("semantic_spec", {}).get("ui_metadata") or {}).get("time_dimension") or {}
+    payload.pop("time_axis", None)
+    config = ((payload.get("semantic_spec") or {}).get("ui_metadata") or {}).get("time_dimension") or {}
     if "locked_positions" in payload:
         invalid("locked_positions", "已生效的持仓请在结果中心的逐小时持仓对账中核对，不能作为可分配合约运行")
     horizon = payload.get("horizon")
     minutes = payload.get("interval_minutes")
     if minutes is None and payload.get("delta_t") is not None:
-        minutes = float(payload["delta_t"]) * 60
+        try:
+            minutes = float(payload["delta_t"]) * 60
+        except (TypeError, ValueError):
+            invalid("delta_t", "每个时段的小时数须为有效数字")
     keys = ("delivery_date", "timezone", "interval_starts")
-    for key in keys:
-        values = [source[key] for source in (request.parameters, request.runtime_parameters, payload) if key in source]
-        if any(item != values[0] for item in values):
-            invalid(key, f"不同输入位置的 {key} 不一致")
     if not horizon or minutes is None or config.get("policy") == "not_applicable":
         if any(key in payload for key in keys):
             invalid("delivery_date", "该模型没有可用的固定物理步长")
         return
-    payload["time_axis"] = calendar_axis(payload, int(horizon), float(minutes))
+    try:
+        count, duration = int(horizon), float(minutes)
+        if isinstance(horizon, bool) or count != float(horizon) or count > 100000:
+            raise ValueError
+    except (ValueError, TypeError, OverflowError):
+        invalid("horizon", "时间轴的点数或步长无效")
+    payload["time_axis"] = calendar_axis(payload, count, duration)
+
+
+def validate_calendar_sources(*sources):
+    for key in ("delivery_date", "timezone", "interval_starts"):
+        values = [source[key] for source in sources if key in source]
+        if values and any(value != values[0] for value in values[1:]):
+            invalid(key, f"不同输入位置的 {key} 不一致")
 
 
 class IntervalMeter(BaseModel):
