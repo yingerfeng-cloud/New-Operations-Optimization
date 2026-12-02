@@ -108,6 +108,11 @@ async function main() {
     if (miqp) {
       const label = formal.solver_status === "feasible" ? "有可行解，未证明最优" : "已在求解器容差内证明最优";
       await expect(detail.getByText(label, {exact: true})).toBeVisible();
+      if (formal.mip_gap > 0) {
+        const displayedGap = formal.metrics.gap;
+        assert.ok(Math.abs(parseFloat(displayedGap) / (100 * formal.mip_gap) - 1) < 0.001);
+        await expect(detail.getByText(displayedGap, {exact: true})).toBeVisible();
+      }
     }
     await screenshot("04-result");
     function observation(r) {
@@ -130,7 +135,8 @@ async function main() {
       return {id: r.job_id, type: r.problem_type, solver: r.solver_name, version: r.solver_version,
         interface: r.solver_interface, status: r.solver_status, termination: r.termination_condition,
         objective: r.objective_value, variables: r.variable_values, residual: r.solution_evidence.max_constraint_violation,
-        seconds: r.solve_time, best_bound: r.best_bound, gap: r.mip_gap, reformulated: r.equivalent_reformulation,
+        seconds: r.solve_time, best_bound: r.best_bound, gap: r.mip_gap, displayed_gap: r.metrics.gap,
+        reformulated: r.equivalent_reformulation,
         commit: r.execution_environment.platform_commit, dirty: r.execution_environment.working_tree_modified};
     }
     const evidence = {model: draft.id, published_hash: published.content_hash, constraint, objective,

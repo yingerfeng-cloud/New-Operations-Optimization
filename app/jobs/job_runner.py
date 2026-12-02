@@ -239,7 +239,7 @@ class JobRunner:
                 }
                 if problem_type in {"QP", "MIQP"}:
                     gap = solver_result.mip_gap
-                    result.setdefault("metrics", {})["gap"] = f"{gap:.4%}" if gap is not None else "—"
+                    result.setdefault("metrics", {})["gap"] = f"{100 * gap:.4g}%" if gap is not None else "—"
                 explanation_request = runtime.get("_explanation_request") if isinstance(runtime.get("_explanation_request"), dict) else {}
                 from app.services.solution_evidence import solution_evidence
                 result["execution_environment"] = deepcopy(task.trace["execution_environment"])
