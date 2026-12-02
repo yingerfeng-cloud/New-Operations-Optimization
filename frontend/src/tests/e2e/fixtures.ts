@@ -70,7 +70,8 @@ export async function mockApi(page: Page) {
     recent_logs: ['VALIDATING 参数校验通过', 'SOLVING HiGHS 求解完成'],
     trace: { model_code: 'browser_acceptance', horizon: 24 },
   };
-  await page.route('**/api/**', async route => {
+  // Vite serves TypeScript modules under /src/api/ during development.
+  await page.route(url => url.pathname.startsWith('/api/'), async route => {
     const url = route.request().url();
     const method = route.request().method();
     let body: unknown = [];
