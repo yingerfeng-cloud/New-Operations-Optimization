@@ -3,6 +3,7 @@ import { apiClient, unwrap } from './client';
 export interface SolverStatusResponse {
   highs: {
     available: boolean;
+    qp_available?: boolean;
     version?: string | null;
   };
   ipopt: {

@@ -56,17 +56,18 @@ export function analyzeFormulaText(expression: string, variableCodes: string[], 
   const root = parseExpressionStructure(text);
   const rows: NonlinearDiagnostic[] = [];
   const add = (type: NonlinearDiagnostic['nonlinear_type'], involved: string[], converted = false) => {
+    const objectiveTerm = !/[<>=]/.test(text) && root && expressionDegree(root, variables) === 2 && ['bilinear', 'quadratic'].includes(type);
     const quadratic = type === 'quadratic';
     const messages: Record<NonlinearDiagnostic['nonlinear_type'], string> = {
       bilinear: `检测到双线性项 ${involved[0]} * ${involved[1]}。当前 HiGHS 不能直接求解。可选策略：McCormick 松弛 / 二维 PWL / NLP 预留。`,
       division: '检测到变量出现在分母中，当前 HiGHS 不能直接求解。',
-      quadratic: '检测到二次项；原生 QP/MIQP 未开放，可明确选择 PWL 转换。',
+      quadratic: '检测到平方项，二次目标需在绑定参数后校验曲率。',
       high_order_power: '检测到高次幂、分数幂或负幂，建议 PWL 或 NLP 求解。',
       function_1d: converted ? '函数资产已通过一维 PWL 转换。' : '检测到未转换的一维函数，请配置函数资产和求解策略。',
       function_2d: converted ? '函数资产已通过二维 PWL 转换。' : '检测到未转换的二维函数，请配置函数资产和求解策略。',
       general_nonlinear_function: '检测到一般非线性函数。',
     };
-    rows.push({ expression: text, nonlinear_type: type, involved_variables: involved, recommended_strategy: type === 'bilinear' ? ['mccormick_relaxation', 'piecewise_2d', 'nlp_reserved'] : quadratic ? ['qp', 'piecewise_1d'] : ['piecewise_1d', 'nlp_reserved'], supported_by_current_solver: converted, risk_level: converted ? 'low' : quadratic ? 'medium' : 'high', message: messages[type], converted, blocking: !converted && !quadratic, source });
+    rows.push({ expression: text, nonlinear_type: type, involved_variables: involved, recommended_strategy: type === 'bilinear' ? ['mccormick_relaxation', 'piecewise_2d', 'nlp_reserved'] : quadratic ? ['qp', 'piecewise_1d'] : ['piecewise_1d', 'nlp_reserved'], supported_by_current_solver: converted, risk_level: converted ? 'low' : quadratic ? 'medium' : 'high', message: objectiveTerm ? '二次目标将在参数绑定后校验曲率。' : messages[type], converted, blocking: !converted && !quadratic && !objectiveTerm, source });
   };
   if (!root) {
     if (variableRefs(text, variableCodes).length) add('general_nonlinear_function', variableRefs(text, variableCodes));

@@ -77,8 +77,7 @@ class JobRunner:
                 self._log(task, "INFO", f"开始构建模型 model_code={model_code}, build_mode={build_mode}")
                 builder = PyomoModelBuilder()
                 model, context = builder.build(semantic_spec, runtime)
-                from app.solvers.run_settings import apply_initial_values
-                apply_initial_values(model, task.request.solver_config)
+                from app.solvers.run_settings import apply_initial_values, validate_quadratic_settings
                 task.trace["model_build_seconds"] = round(time.monotonic() - build_started, 4)
                 task.run_metrics.update(self._model_size(model))
                 self._log(
@@ -92,9 +91,15 @@ class JobRunner:
                 declared_problem_type = self._declared_problem_type(semantic_spec)
                 problem_type = self._problem_type(semantic_spec, model)
                 task.trace["problem_type"] = problem_type
+                validate_quadratic_settings(problem_type, task.request)
+                apply_initial_values(model, task.request.solver_config)
                 if declared_problem_type:
                     task.trace["declared_problem_type"] = declared_problem_type
                 if declared_problem_type and declared_problem_type != problem_type:
+                    if {declared_problem_type, problem_type}.intersection({"QP", "MIQP"}):
+                        raise SolverRouteError({"ok": False, "status": "problem_type_mismatch", "error_code": "PROBLEM_TYPE_MISMATCH",
+                            "problem_type": problem_type, "declared_problem_type": declared_problem_type,
+                            "message": f"声明为 {declared_problem_type}，参数绑定后的结构为 {problem_type}，请重新校验模型。"})
                     self._log(
                         task,
                         "INFO",
@@ -115,7 +120,7 @@ class JobRunner:
                         requested_solver = declared_solver
                 route = solver_router.route(problem_type, requested_solver)
                 task.request.solver = str(route.get("selected_solver") or requested_solver or route.get("recommended_solver") or "auto")
-                task.trace["execution_environment"] = execution_environment(task.request, route.get("selected_solver"))
+                task.trace["execution_environment"] = execution_environment(task.request, route.get("selected_solver"), problem_type)
                 if not route["ok"]:
                     raise SolverRouteError(route)
                 self._initialize_solver_progress(
@@ -169,7 +174,7 @@ class JobRunner:
                     return
                 elapsed = time.monotonic() - started
                 raw_termination = str(getattr(solver_result, "raw_termination_condition", "") or "").lower()
-                if elapsed > float(task.request.time_limit_seconds) or "max" in raw_termination and "time" in raw_termination:
+                if problem_type not in {"QP", "MIQP"} and (elapsed > float(task.request.time_limit_seconds) or "max" in raw_termination and "time" in raw_termination):
                     self._log(task, "ERROR", "任务超过 time_limit_seconds，已标记超时，请检查模型规模、求解器状态或约束可行性。")
                     self._finish(task, status="TIMEOUT", error=f"任务超过 time_limit_seconds={task.request.time_limit_seconds}，已自动标记超时。")
                     return
@@ -192,6 +197,12 @@ class JobRunner:
                     "solver": route["selected_solver"],
                     "solver_name": solver_result.solver_name or route["selected_solver"],
                     "solver_type": solver_result.solver_type or problem_type,
+                    "solver_interface": solver_result.solver_interface,
+                    "solver_version": solver_result.solver_version,
+                    "equivalent_reformulation": solver_result.equivalent_reformulation,
+                    "solver_status": solver_result.status,
+                    "best_bound": solver_result.best_bound,
+                    "mip_gap": solver_result.mip_gap,
                     "solver_available": solver_result.solver_available,
                     "problem_type": problem_type,
                     "termination_condition": solver_result.termination_condition or solver_result.raw_termination_condition,
@@ -225,6 +236,9 @@ class JobRunner:
                     "finished_at": now_text(),
                     **formatted,
                 }
+                if problem_type in {"QP", "MIQP"}:
+                    gap = solver_result.mip_gap
+                    result.setdefault("metrics", {})["gap"] = f"{gap:.4%}" if gap is not None else "—"
                 explanation_request = runtime.get("_explanation_request") if isinstance(runtime.get("_explanation_request"), dict) else {}
                 from app.services.solution_evidence import solution_evidence
                 result["execution_environment"] = deepcopy(task.trace["execution_environment"])

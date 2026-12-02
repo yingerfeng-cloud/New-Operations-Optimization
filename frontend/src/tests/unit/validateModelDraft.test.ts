@@ -199,7 +199,7 @@ test.each([
   ['binary', 'p', 'Ipopt', 'MILP', false],
   ['continuous', 'sin(p)', 'Ipopt', 'NLP', true],
   ['continuous', 'sin(p)', 'HiGHS', 'NLP', false],
-  ['continuous', 'p^2', 'HiGHS', 'QP', false],
+  ['continuous', 'p^2', 'HiGHS', 'QP', true],
   ['integer', 'p^2', 'HiGHS', 'MIQP', false],
   ['integer', 'sin(p)', 'Ipopt', 'MINLP_RESERVED', false],
 ] as const)('checks %s / %s / %s against actual type %s', (variableType, expression, solver, problemType, compatible) => {

@@ -16,7 +16,7 @@ from app.services.nonlinear_analyzer import analyze_component_spec, analyze_draf
 
 INTEGER_DOMAINS = {"BINARY", "BOOL", "BOOLEAN", "INTEGER", "INTEGERS", "INT", "NONNEGATIVEINTEGERS"}
 SOLVER_CAPABILITIES = {
-    "highs": ["LP", "MILP"],
+    "highs": ["LP", "MILP", "QP"],
     "appsi_highs": ["LP", "MILP"],
     "ipopt": ["NLP"],
     "scip": [],
@@ -27,7 +27,7 @@ SOLVER_CAPABILITIES = {
 RECOMMENDED_SOLVERS = {
     "LP": "HiGHS",
     "MILP": "HiGHS",
-    "QP": None,
+    "QP": "HiGHS",
     "MIQP": None,
     "NLP": "Ipopt",
     "MINLP_RESERVED": None,
@@ -52,6 +52,8 @@ def infer_problem_type_from_generic_spec(generic_spec: dict[str, Any], *, solver
     def compiled_row(row: dict[str, Any]) -> dict[str, Any]:
         # Structured terms are the executable linear form. Source/display
         # formulas may be placeholders from a legacy draft migration.
+        if "quadratic_expression" in row:
+            return {"expression_class": "quadratic", **participation_fields(row)}
         if "terms" in row or "var" in row:
             return {"expression_class": "linear", **participation_fields(row)}
         return row
@@ -215,12 +217,20 @@ def infer_problem_type(
             ],
         ]
     )
+    recommended = RECOMMENDED_SOLVERS.get(inferred)
+    if inferred == "QP":
+        from app.solvers.highs_adapter import highs_qp_available
+
+        if not highs_qp_available():
+            recommended = None
+            supported = False
+            diagnostic_errors.append({"field": "solver.highs", "error": "Pyomo highs QP 不可用，请安装已验证的求解依赖"})
     warnings = _risk_lines(inferred, requested, solver_name, supported)
     function_usage = _function_asset_usage(components or [])
     result = {
         "inferred_problem_type": inferred,
         "recommended_problem_type": inferred,
-        "recommended_solver": RECOMMENDED_SOLVERS.get(inferred, "HiGHS"),
+        "recommended_solver": recommended,
         "requested_problem_type": requested,
         "effective_problem_type": requested,
         "expression_class": expression_class,

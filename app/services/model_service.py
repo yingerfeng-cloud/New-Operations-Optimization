@@ -1504,13 +1504,14 @@ class ModelService:
                 pyomo_model, _ = GenericLinearBuilder().build(dry_spec)
             if run_solver:
                 problem_type = solver_router.infer_problem_type_from_model(pyomo_model)
-                from app.solvers.run_settings import apply_initial_values
+                from app.solvers.run_settings import apply_initial_values, validate_quadratic_settings
                 options = solver_config or {}
                 from app.schemas.solve import SolveRequest
                 observed = SolveRequest(parameters=test_parameters or {}, payload=dry_parameters, solver_config=options,
                     time_limit_seconds=options.get("time_limit", 300), mip_gap=options.get("mip_gap", .001), thread_num=options.get("thread_num"))
+                validate_quadratic_settings(problem_type, observed)
                 apply_initial_values(pyomo_model, options)
-                solver_result = solver_router.solve(pyomo_model, problem_type=problem_type, requested_solver=None,
+                solver_result = solver_router.solve(pyomo_model, problem_type=problem_type, requested_solver=model.solver if problem_type in {"QP", "MIQP"} else None,
                     time_limit_seconds=observed.time_limit_seconds, mip_gap=observed.mip_gap, threads=observed.thread_num,
                     nlp_tolerance=options.get("nlp_tolerance", options.get("tol")), max_iter=options.get("max_iter"), acceptable_tol=options.get("acceptable_tol"))
                 if solver_result.status not in {"optimal", "local_optimal", "feasible"}:
@@ -1524,8 +1525,12 @@ class ModelService:
                 settings = {"backend": observed.solver, "problem_type": problem_type, "mip_gap": observed.mip_gap,
                     "time_limit_seconds": observed.time_limit_seconds, "thread_num": observed.thread_num, "presolve": observed.presolve,
                     "nlp_tolerance": options.get("nlp_tolerance", options.get("tol")), "max_iter": options.get("max_iter"), "acceptable_tol": options.get("acceptable_tol"), "initial_values": deepcopy(options.get("initial_values") or {})}
+                result["solver_check"].update(solver=solver_result.solver_name, solver_interface=solver_result.solver_interface,
+                    solver_version=solver_result.solver_version, termination_condition=solver_result.termination_condition,
+                    equivalent_reformulation=solver_result.equivalent_reformulation, best_bound=solver_result.best_bound,
+                    mip_gap=solver_result.mip_gap, solve_time=solver_result.solve_time)
                 result["solver_check"]["evidence"] = solution_evidence(pyomo_model, solver_result, evidence_semantic, dry_parameters, settings)
-                result["solver_check"]["execution_environment"] = execution_environment(observed, observed.solver)
+                result["solver_check"]["execution_environment"] = execution_environment(observed, observed.solver, problem_type)
         except Exception as exc:
             function_component_index = self._first_function_mapping_component_index(component_spec) if is_component_based else None
             field = (

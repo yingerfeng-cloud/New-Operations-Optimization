@@ -2,7 +2,7 @@ from __future__ import annotations
 
 
 SOLVER_CAPABILITIES = {
-    "highs": ["LP", "MILP"],
+    "highs": ["LP", "MILP", "QP"],
     "appsi_highs": ["LP", "MILP"],
     "ipopt": ["NLP"],
     "scip": ["MINLP"],

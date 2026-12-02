@@ -109,7 +109,7 @@ export function Step5ReviewPublish({
   const dryRun = (testResult as ModelAsset | undefined)?.dry_run_result;
   const diagnosis = ((dryRun as Record<string, unknown> | undefined)?.problem_type_diagnosis || draft.advanced.component_spec?.problem_type_diagnosis || draft.advanced.generic_spec?.problem_type_diagnosis || {}) as Record<string, unknown>;
   const inferredProblemType = validation.problemType;
-  const recommendedSolver = !inferredProblemType ? '待问题类型确认' : inferredProblemType === 'NLP' ? 'Ipopt' : ['LP', 'MILP'].includes(inferredProblemType) ? 'HiGHS' : '暂不支持';
+  const recommendedSolver = !inferredProblemType ? '待问题类型确认' : inferredProblemType === 'NLP' ? 'Ipopt' : inferredProblemType === 'QP' ? (solverStatus?.highs?.qp_available ? 'HiGHS' : 'QP 接口不可用或待检测') : ['LP', 'MILP'].includes(inferredProblemType) ? 'HiGHS' : '暂不支持';
   const isNlp = inferredProblemType === 'NLP';
   const supportsNativeNlp = isNlp && draft.basic_info.solver.toLowerCase() === 'ipopt';
   const isMinlpReserved = inferredProblemType === 'MINLP_RESERVED';
@@ -126,7 +126,7 @@ export function Step5ReviewPublish({
   const hasBlockingPwl2dScale = pwl2dRows.some(row => Number(row.expanded_size) > 4000);
   const hasBlockingNonlinear = nonlinearReport.blocking_items.some(item => !supportsNativeNlp || item.source?.startsWith('components['));
   const blockingReasons = Object.values(validation.sections).flatMap(section => section.errors || []);
-  const publishBlocked = !validation.valid || hasBlockingPwl2dScale || isMinlpReserved || nlpStatusPending || nlpBlockedByIpopt || (nlpRequiresRiskAck && !nlpRiskAcknowledged);
+  const publishBlocked = (inferredProblemType === 'QP' && !solverStatus?.highs?.qp_available) || !validation.valid || hasBlockingPwl2dScale || isMinlpReserved || nlpStatusPending || nlpBlockedByIpopt || (nlpRequiresRiskAck && !nlpRiskAcknowledged);
   const publishBlockReason = isMinlpReserved
     ? '当前模型被识别为 MINLP，平台当前未开放生产级 MINLP 求解。请改用 McCormick、1D/2D PWL 等线性化策略。'
     : nlpStatusPending
@@ -203,9 +203,9 @@ export function Step5ReviewPublish({
       </Card>
       <Card title="模型求解路径" className="section-gap" data-section-key="compatibility">
         <Descriptions size="small" column={2} items={[
-          { key: 'path', label: '当前路径', children: !inferredProblemType ? '待数学展开确认' : isMinlpReserved ? 'MINLP（暂不支持）' : isNlp ? '原生 NLP 模型' : ['QP', 'MIQP'].includes(inferredProblemType) ? `${inferredProblemType}（暂不支持）` : hasLinearizedNonlinear ? 'PWL / McCormick 线性化模型' : '线性 / 混合整数线性模型' },
+          { key: 'path', label: '当前路径', children: !inferredProblemType ? '待数学展开确认' : isMinlpReserved ? 'MINLP（暂不支持）' : isNlp ? '原生 NLP 模型' : inferredProblemType === 'QP' ? '原生连续凸 QP · Pyomo highs' : inferredProblemType === 'MIQP' ? `${inferredProblemType}（暂不支持）` : hasLinearizedNonlinear ? 'PWL / McCormick 线性化模型' : '线性 / 混合整数线性模型' },
           { key: 'solver', label: '配置求解器', children: inferredProblemType ? draft.basic_info.solver || '待配置' : '待问题类型确认' },
-          { key: 'description', label: '说明', span: 2, children: !inferredProblemType ? '请先完成模型语义、数学展开和公式检查，再确认求解路径。' : isMinlpReserved ? '当前模型包含整数变量和非线性表达式，平台当前未开放生产级 MINLP 求解。建议改用一维或二维 PWL 或 McCormick 线性化。' : isNlp ? '当前问题类型：NLP；求解方式：原生非线性求解；风险：可能为局部最优，依赖初值、变量上下界和模型尺度。' : ['QP', 'MIQP'].includes(inferredProblemType) ? '当前平台尚未开放原生二次规划求解，请选择受支持的线性化策略。' : hasLinearizedNonlinear ? '当前模型包含非线性物理关系，但已通过一维 PWL、二维 PWL 或 McCormick 转换为 LP/MILP。' : `当前问题类型：${inferredProblemType}，推荐使用 HiGHS。` },
+          { key: 'description', label: '说明', span: 2, children: !inferredProblemType ? '请先完成模型语义、数学展开和公式检查，再确认求解路径。' : isMinlpReserved ? '当前模型包含整数变量和非线性表达式，平台当前未开放生产级 MINLP 求解。建议改用一维或二维 PWL 或 McCormick 线性化。' : isNlp ? '当前问题类型：NLP；求解方式：原生非线性求解；风险：可能为局部最优，依赖初值、变量上下界和模型尺度。' : inferredProblemType === 'QP' ? '原生连续凸 QP · Pyomo highs' : inferredProblemType === 'MIQP' ? '当前平台尚未开放原生混合整数二次规划求解，请选择受支持的线性化策略。' : hasLinearizedNonlinear ? '当前模型包含非线性物理关系，但已通过一维 PWL、二维 PWL 或 McCormick 转换为 LP/MILP。' : `当前问题类型：${inferredProblemType}，推荐使用 HiGHS。` },
         ]} />
       </Card>
       {isNlp && ipoptAvailable && (

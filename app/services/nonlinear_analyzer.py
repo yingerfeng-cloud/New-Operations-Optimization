@@ -44,6 +44,11 @@ def analyze_expression(
         variable_names -= parameter_names
     findings: list[dict[str, Any]] = []
     _visit(tree.body, text, variable_names, findings, source, converted, solver_name, has_integer_variables)
+    if not re.search(r"[<>=]", text) and _degree(tree.body, variable_names) == 2:
+        for finding in findings:
+            if finding["nonlinear_type"] in {"quadratic", "bilinear"}:
+                finding.update(message="二次目标将在绑定参数后校验曲率和求解器。", blocking=False,
+                               supported_by_current_solver=False, recommended_strategy=["qp"])
     if str(solver_name or "").lower() == "ipopt" and not has_integer_variables:
         for finding in findings:
             if finding.get("nonlinear_type") in {"bilinear", "division", "quadratic", "high_order_power", "general_nonlinear_function"}:
@@ -183,10 +188,10 @@ def _visit(
                         involved_variables=_variables_in_node(node.left, variables),
                         source=source,
                         converted=converted,
-                        supported=not has_integer_variables and _solver_supports_qp(solver_name),
+                        supported=False,
                         strategies=["qp", "piecewise_1d"],
                         risk="medium",
-                        message="检测到二次项 x^2；平台尚未开放原生 QP/MIQP，可明确选择一维 PWL 转换，转换结果不等同原问题。",
+                        message="检测到平方项，二次目标需校验曲率，二次约束需非线性求解。",
                     )
                 )
             else:
@@ -460,9 +465,6 @@ def _node_text(node: ast.AST) -> str:
     except Exception:
         return type(node).__name__
 
-
-def _solver_supports_qp(solver_name: str | None) -> bool:
-    return False  # The platform has not enabled native QP/MIQP routing.
 
 
 def _is_integer_variable(variable: dict[str, Any]) -> bool:

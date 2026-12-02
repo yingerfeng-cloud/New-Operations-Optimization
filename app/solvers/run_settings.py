@@ -21,6 +21,25 @@ def validate_run_settings(value: dict) -> dict:
     return settings
 
 
+def validate_quadratic_settings(problem_type, request):
+    if problem_type not in {"QP", "MIQP"}:
+        return
+    from app.solvers.solver_router import SolverRouteError
+
+    supported = {"time_limit", "thread_num"}
+    if problem_type == "MIQP":
+        supported.add("mip_gap")
+    unsupported = [f"solver_config.{k}" for k, v in request.solver_config.items()
+                   if k not in supported and v is not None and not (k == "initial_values" and v == {})]
+    if "presolve" in request.model_fields_set and not request.presolve:
+        unsupported.append("presolve")
+    if problem_type == "QP" and request.mip_gap != .001:
+        unsupported.append("mip_gap")
+    if unsupported:
+        raise SolverRouteError({"ok": False, "status": "invalid_solver_option", "error_code": "SOLVER_OPTION_INCOMPATIBLE",
+            "problem_type": problem_type, "fields": unsupported, "message": f"{problem_type} 不支持求解设置 {', '.join(unsupported)}"})
+
+
 def apply_initial_values(model, settings: dict) -> None:
     for name, initial in (settings.get("initial_values") or {}).items():
         variable = model.find_component(name)

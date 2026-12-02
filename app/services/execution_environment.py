@@ -48,7 +48,7 @@ def _version(package):
         return "unknown"
 
 
-def execution_environment(request, solver=None):
+def execution_environment(request, solver=None, problem_type=None):
     from app.model_components.registry import COMPONENT_REGISTRY
     from app.utils import now_text
     sources = {str(path.relative_to(ROOT)): file_hash(path) for path in sorted((ROOT / "app").rglob("*.py")) if "__pycache__" not in path.parts}
@@ -86,6 +86,9 @@ def execution_environment(request, solver=None):
         binary_hash = file_hash(highspy._core.__file__)
         effective = {"time_limit": float(request.time_limit_seconds), "mip_rel_gap": float(request.mip_gap),
             "threads": request.thread_num or "solver_default", "presolve": "solver_default; adapter does not override"}
+        if problem_type == "QP":
+            effective.pop("mip_rel_gap")
+            effective["interface"] = "pyomo.highs"
     elif str(actual_solver).lower() == "ipopt":
         from app.solvers.nlp_adapter import DEFAULT_NLP_TOLERANCE
         tolerance = request.solver_config.get("nlp_tolerance", request.solver_config.get("tol"))

@@ -84,7 +84,7 @@ function problemTypeErrors(draft: ModelDraft) {
 
 function solverCompatibilityErrors(draft: ModelDraft, problemType: ModelProblemType) {
   const solver = draft.basic_info.solver;
-  const capabilities: Record<string, ModelProblemType[]> = { highs: ['LP', 'MILP'], ipopt: ['NLP'] };
+  const capabilities: Record<string, ModelProblemType[]> = { highs: ['LP', 'MILP', 'QP'], ipopt: ['NLP'] };
   const supported = capabilities[solver.toLowerCase()];
   if (!solver) return ['尚未配置求解器'];
   if (!supported) return [`求解器 ${solver} 暂未声明兼容`];
