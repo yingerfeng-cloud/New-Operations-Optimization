@@ -9,6 +9,38 @@ from app.schemas.result import SolverRunResult
 SolverProgressCallback = Callable[[dict[str, Any]], None]
 
 
+def extract_variables(model: Any) -> dict[str, Any]:
+    import pyomo.environ as pyo
+
+    values: dict[str, Any] = {}
+    business_labels = getattr(model, "_business_variable_labels", {}) or {}
+    for component in model.component_objects(pyo.Var, active=True):
+        name = component.getname()
+        if name in business_labels:
+            meta = business_labels[name]
+            base = str(meta.get("base") or name)
+            key = ",".join(meta.get("keys") or []) or str(meta.get("label") or name)
+            for index in component:
+                value = pyo.value(component[index], exception=False)
+                values.setdefault(base, {})[key] = None if value is None else round(float(value), 6)
+            continue
+        data: dict[str, float] = {}
+        for index in component:
+            label = _variable_label(name, index)
+            value = pyo.value(component[index], exception=False)
+            data[label] = None if value is None else round(float(value), 6)
+        values[name] = data
+    return values
+
+
+def _variable_label(name: str, index: Any) -> str:
+    if index is None:
+        return name
+    if isinstance(index, tuple):
+        return f"{name}[{','.join(map(str, index))}]"
+    return f"{name}[{index}]"
+
+
 class SolverAdapter(Protocol):
     name: str
     supported_problem_types: list[str]

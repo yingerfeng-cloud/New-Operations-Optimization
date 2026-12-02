@@ -1,3 +1,4 @@
+import { QuadraticSolveStatus } from '../result-center/ResultPanels';
 import { Alert, Button, Card, Descriptions, Empty, Progress, Space, Tabs, Tag, Timeline, Typography } from 'antd';
 import { ResizableTable as Table } from '../../components/ResizableTable';
 import { useEffect, useMemo, useState } from 'react';
@@ -366,6 +367,7 @@ export function TaskResultPanel({ result, labelMap }: { result?: SolveResult; la
   const metrics = result.metrics || {};
   return (
     <>
+      <QuadraticSolveStatus result={result} />
       <Card size="small" title="关键指标">
         <Table size="small" pagination={false} rowKey="__row_key" dataSource={rowsFromObject(metrics)} columns={[{ title: '指标', dataIndex: 'key', render: value => <TaskResultName code={value} labelMap={labelMap} /> }, { title: '值', dataIndex: 'value', render: (value, row) => text(resultValueLabel(row.key, value)) }]} />
       </Card>

@@ -6,7 +6,7 @@ import time
 from typing import Any
 
 from app.schemas.result import SolverRunResult
-from app.solvers.base import SolverProgressCallback
+from app.solvers.base import SolverProgressCallback, extract_variables
 from app.solvers.execution_lock import solver_execution_lock
 
 
@@ -87,7 +87,7 @@ class HiGHSAdapter:
             return SolverRunResult(status=status, solver_type="QP", solver_name=self.name,
                 solver_interface="pyomo.highs", solver_version=highspy.Highs().version(),
                 objective_value=float(pyo.value(objective)) if solved else None,
-                variable_values=self._extract_variables(model) if solved else {},
+                variable_values=extract_variables(model) if solved else {},
                 solve_time=elapsed, solver_available=True, termination_condition=termination,
                 raw_termination_condition=termination, solver_log=f"Pyomo highs QP: {termination}")
 
@@ -145,7 +145,7 @@ class HiGHSAdapter:
             objective_value=objective_value,
             solve_time=round(solve_time, 4),
             mip_gap=None if actual_mip_gap is None else round(actual_mip_gap, 8),
-            variable_values=self._extract_variables(model) if status in {"optimal", "feasible"} else {},
+            variable_values=extract_variables(model) if status in {"optimal", "feasible"} else {},
             solver_log=f"HiGHS termination_condition={termination}",
             raw_termination_condition=termination,
             termination_condition=termination,
@@ -277,33 +277,3 @@ class HiGHSAdapter:
     def _finite_integer(cls, value: Any) -> int | None:
         number = cls._finite_number(value)
         return None if number is None or number < 0 else int(number)
-
-    def _extract_variables(self, model: Any) -> dict[str, Any]:
-        import pyomo.environ as pyo
-
-        values: dict[str, Any] = {}
-        business_labels = getattr(model, "_business_variable_labels", {}) or {}
-        for component in model.component_objects(pyo.Var, active=True):
-            name = component.getname()
-            if name in business_labels:
-                meta = business_labels[name]
-                base = str(meta.get("base") or name)
-                key = ",".join(meta.get("keys") or []) or str(meta.get("label") or name)
-                for index in component:
-                    value = pyo.value(component[index], exception=False)
-                    values.setdefault(base, {})[key] = None if value is None else round(float(value), 6)
-                continue
-            data: dict[str, float] = {}
-            for index in component:
-                label = self._label(name, index)
-                value = pyo.value(component[index], exception=False)
-                data[label] = None if value is None else round(float(value), 6)
-            values[name] = data
-        return values
-
-    def _label(self, name: str, index: Any) -> str:
-        if index is None:
-            return name
-        if isinstance(index, tuple):
-            return f"{name}[{','.join(map(str, index))}]"
-        return f"{name}[{index}]"

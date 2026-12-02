@@ -5,7 +5,8 @@
 | LP / MILP | HiGHS · Pyomo appsi_highs | 线性目标、线性约束 |
 | QP | HiGHS · Pyomo highs | 连续变量，凸最小化或凹最大化，线性约束 |
 | 连续 NLP | Ipopt | 原有非线性路径，依赖原生程序，结果可能为局部最优 |
-| MIQP / 生产 MINLP | 未开放 | 诊断保留实际类型 |
+| MIQP | SCIP · PySCIPOpt（可选） | 二次目标，连续、普通整数和 0/1 变量，线性约束 |
+| 生产 MINLP | 未开放 | 诊断保留实际类型 |
 | PWL / McCormick | 显式转换 | 保留现有模板和分段、松弛的语义 |
 
 在通用建模入口新建业务变量，在数学展开中填写平方、交叉项、线性项和常数。例如最小化
@@ -22,6 +23,21 @@
 误差预算为机器精度乘以二次变量数及矩阵无穷范数。不能通过曲率校验的模型返回 `QUADRATIC_MODEL_INVALID`。
 非线性约束继续按原 NLP / MINLP 边界处理。
 
+## 整数二次模型
+
+在基础依赖上执行 `python -m pip install -r requirements-scip.txt`，重启后查看
+`GET /api/solvers/status` 的 `scip.available` 和版本。Docker 构建可传 `--build-arg INSTALL_SCIP=true`。
+校验发布页识别出 MIQP 后可点击“使用 SCIP”。普通整数和二进制变量原样进入 SCIP。
+最小化引入连续变量 t 和 t ≥ f(x)，最大化使用 t ≤ f(x)。结果只列出原变量，并用原 Pyomo 表达式复算目标、线性约束、原变量边界和整数偏差。复核残差上限为 1e−6。
+
+任务 `SUCCESS` 表示保存了可用解。请查看 `solver_status`、`termination_condition`、
+`best_bound` 和 `mip_gap`。SCIP 返回 optimal 表示在数值容差内最优，gaplimit 或限时有解表示有可行解、未证明最优。
+有界和间隙时报告 SCIP 对等价模型返回的原生数值；不可得时为 null。
+限时无解记为 TIMEOUT。默认相对 gap 目标是 0.001，API 可用 mip_gap=0 请求继续证明最优。
+可选依赖版本固定为 PySCIPOpt 6.3.0。Linux 和 macOS 证据以及 Windows 验证状态见交付记录。
+
+## 重跑
+
 用已构建前端的独立本地实例复验。浏览器脚本从空白模型录入，截图和结果写入 `artifacts/qp-ui`。
 
 ```sh
@@ -31,4 +47,7 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 18371
 # 在另一终端执行
 node scripts/verify_quadratic_ui.cjs
 python scripts/verify_quadratic_api.py --url http://127.0.0.1:18371 --output artifacts/qp-ui/api.json
+OPTIFORGE_EVIDENCE_DIR=artifacts/miqp-ui node scripts/verify_quadratic_ui.cjs miqp
+python scripts/verify_quadratic_api.py --url http://127.0.0.1:18371 --phase miqp --output artifacts/miqp-ui/api.json
+python -m scripts.compare_quadratic_commitment --output artifacts/miqp-ui/commitment.json
 ```

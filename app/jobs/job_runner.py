@@ -116,7 +116,7 @@ class JobRunner:
                     declared_route = solver_router.route(problem_type, declared_solver)
                     # Inherited template solver metadata is a preference. The
                     # actual structure can become LP when k=0, or NLP in a clone.
-                    if declared_route.get("status") != "solver_unsupported_problem_type":
+                    if problem_type in {"QP", "MIQP"} or declared_route.get("status") != "solver_unsupported_problem_type":
                         requested_solver = declared_solver
                 route = solver_router.route(problem_type, requested_solver)
                 task.request.solver = str(route.get("selected_solver") or requested_solver or route.get("recommended_solver") or "auto")
@@ -146,12 +146,13 @@ class JobRunner:
                     status=solver_result.status,
                     objective=solver_result.objective_value,
                     gap=solver_result.mip_gap,
+                    best_bound=solver_result.best_bound,
                 )
                 task.run_metrics.update(
                     {
                         "solver_status": solver_result.status,
                         "objective_value": solver_result.objective_value,
-                        "solver_gap": None,
+                        "solver_gap": solver_result.mip_gap,
                     }
                 )
                 self._log(task, "INFO", f"求解完成，{solver_result.solver_log}，耗时={task.trace['solve_seconds']}s")
@@ -271,7 +272,7 @@ class JobRunner:
                     if business_cost is None:
                         business_cost = task.objective_value
                     task.cost = float(business_cost) if business_cost is not None else 0.0
-                    task.gap = str(result.get("metrics", {}).get("gap") or "0.00%")
+                    task.gap = str(result.get("metrics", {}).get("gap") or "—")
                     task.risk = str(result.get("metrics", {}).get("risk") or "low")
                     if runtime.get("_model_test"):
                         from app.services.model_service import model_service
@@ -343,7 +344,10 @@ class JobRunner:
     @staticmethod
     def _solver_failure_result(task: TaskRecord, result: Any) -> dict[str, Any]:
         return {"status": result.status.upper(), "solver_status": result.status,
-                "solver_name": result.solver_name, "solver_type": result.solver_type,
+                "solver_name": result.solver_name, "solver_type": result.solver_type, "problem_type": result.solver_type,
+                "solver_version": result.solver_version, "solver_interface": result.solver_interface,
+                "equivalent_reformulation": result.equivalent_reformulation, "solve_time": result.solve_time,
+                "best_bound": result.best_bound, "mip_gap": result.mip_gap, "objective_value": None,
                 "termination_condition": result.raw_termination_condition,
                 "solver_log": result.solver_log, "message": result.message,
                 "trace": task.trace, "logs": task.logs, "run_metrics": task.run_metrics}
@@ -596,11 +600,13 @@ class JobRunner:
         status: str,
         objective: float | None,
         gap: float | None,
+        best_bound: float | None = None,
     ) -> None:
         self._record_solver_progress(task, {
             "kind": "final",
             "elapsed_seconds": task.trace.get("solve_seconds"),
             "incumbent_objective": objective,
+            "best_bound": best_bound,
             "gap": gap,
         })
         with STORE.lock:

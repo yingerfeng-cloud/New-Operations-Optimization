@@ -82,13 +82,26 @@ def execution_environment(request, solver=None, problem_type=None):
     effective = {}
     binary_hash = file_hash(executable)
     if str(actual_solver).lower() == "highs":
-        import highspy._core
-        binary_hash = file_hash(highspy._core.__file__)
+        try:
+            import highspy._core
+            binary_hash = file_hash(highspy._core.__file__)
+        except (ImportError, OSError):
+            binary_hash = "unknown"
         effective = {"time_limit": float(request.time_limit_seconds), "mip_rel_gap": float(request.mip_gap),
             "threads": request.thread_num or "solver_default", "presolve": "solver_default; adapter does not override"}
         if problem_type == "QP":
             effective.pop("mip_rel_gap")
             effective["interface"] = "pyomo.highs"
+    elif str(actual_solver).lower() == "scip":
+        from app.solvers.scip_adapter import scip_version
+        solver_version = scip_version() or "unknown"
+        if scip_version():
+            from pyscipopt import scip
+            binary_hash = file_hash(scip.__file__)
+            effective = {"interface": "PySCIPOpt", "limits/time": request.time_limit_seconds,
+                         "limits/gap": request.mip_gap, "numerics/feastol": 1e-9,
+                         "parallel/maxnthreads": request.thread_num or "solver_default",
+                         "lp/threads": request.thread_num or "solver_default"}
     elif str(actual_solver).lower() == "ipopt":
         from app.solvers.nlp_adapter import DEFAULT_NLP_TOLERANCE
         tolerance = request.solver_config.get("nlp_tolerance", request.solver_config.get("tol"))
@@ -105,13 +118,13 @@ def execution_environment(request, solver=None, problem_type=None):
         "source_hash_scope": "磁盘源码与已加载 Python code object 分别记录；二者不冒充旧镜像证明。",
         "image_digest": "unknown",  # No registry/engine attestation is available inside this process.
         "python": platform.python_version(), "system": platform.system(), "machine": platform.machine(),
-        "packages": {name: _version(name) for name in ("pyomo", "highspy", "numpy", "scipy")},
+        "packages": {name: _version(name) for name in ("pyomo", "highspy", "numpy", "scipy", "pyscipopt")},
         "compiler_hashes": {name: sources.get(name, "unknown") for name in (
             "app/generic_formula_compiler.py", "app/model_components/formula_components.py", "app/builders/component_model_builder.py", "app/function_strategy.py")},
         "builtin_implementations": implementations,
         "solver": {"name": actual_solver, "version": solver_version, "executable_hash": file_hash(executable),
                    "binary_hash": binary_hash,
-                   "adapter_hash": sources.get("app/solvers/nlp_adapter.py" if str(actual_solver).lower() == "ipopt" else "app/solvers/highs_adapter.py", "unknown")},
+                   "adapter_hash": sources.get({"ipopt": "app/solvers/nlp_adapter.py", "scip": "app/solvers/scip_adapter.py"}.get(str(actual_solver).lower(), "app/solvers/highs_adapter.py"), "unknown")},
         "requested_settings": requested_settings, "effective_settings": effective,
         "initial_values": request.solver_config.get("initial_values") or {},
         "numeric_environment": {name: os.getenv(name, "unknown") for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")},

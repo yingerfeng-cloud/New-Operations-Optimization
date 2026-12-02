@@ -132,12 +132,13 @@ def test_qp_miqp_public_capability_and_diagnosis_are_honest(client):
     from app.solvers.solver_router import solver_router
     from app.problem_type_diagnosis import infer_problem_type
     assert status["highs"]["supported_problem_types"] == ["LP", "MILP", "QP"]
-    assert "MIQP" in status["unsupported_problem_types"]
+    assert status["scip"]["supported_problem_types"] == ["MIQP"]
+    assert "MIQP" not in status["unsupported_problem_types"]
     for kind, domain in [("QP", "Reals"), ("MIQP", "Integers")]:
         diagnosis = infer_problem_type(variables=[{"name": "x", "domain": domain}], constraints=[],
                                        objective_terms=[{"expression": "(x - 1.3)**2"}])
         route = solver_router.route(kind)
         assert diagnosis["inferred_problem_type"] == kind
         assert diagnosis["recommended_solver"] == route["recommended_solver"]
-        assert route["ok"] == (kind == "QP" and status["highs"]["qp_available"])
+        assert route["ok"] == (status["highs"]["qp_available"] if kind == "QP" else status["scip"]["available"])
         assert not solver_router.route(kind, "Ipopt")["ok"]

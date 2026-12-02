@@ -5,9 +5,9 @@ SOLVER_CAPABILITIES = {
     "highs": ["LP", "MILP", "QP"],
     "appsi_highs": ["LP", "MILP"],
     "ipopt": ["NLP"],
-    "scip": ["MINLP"],
-    "scip/bonmin": ["MINLP"],
-    "bonmin": ["MINLP"],
+    "scip": ["MIQP"],
+    "scip/bonmin": [],
+    "bonmin": [],
 }
 
 

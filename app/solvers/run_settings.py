@@ -14,6 +14,9 @@ def validate_run_settings(value: dict) -> dict:
         item = settings[key]
         if isinstance(item, bool) or not isinstance(item, (int, float)) or not math.isfinite(item) or item <= 0 or key in {"max_iter", "thread_num"} and int(item) != item:
             errors.append({"field": f"solver_config.{key}", "error": "must be a positive finite number"})
+    gap = settings.get("mip_gap")
+    if gap is not None and (isinstance(gap, bool) or not isinstance(gap, (float, int)) or not math.isfinite(gap) or gap < 0):
+        errors.append({"field": "solver_config.mip_gap", "error": "must be finite and nonnegative"})
     if "initial_values" in settings and not isinstance(settings["initial_values"], dict):
         errors.append({"field": "solver_config.initial_values", "error": "must be an object keyed by variable name"})
     if errors:
@@ -34,6 +37,8 @@ def validate_quadratic_settings(problem_type, request):
     if "presolve" in request.model_fields_set and not request.presolve:
         unsupported.append("presolve")
     if problem_type == "QP" and request.mip_gap != .001:
+        unsupported.append("mip_gap")
+    if problem_type == "MIQP" and (not math.isfinite(request.mip_gap) or request.mip_gap < 0):
         unsupported.append("mip_gap")
     if unsupported:
         raise SolverRouteError({"ok": False, "status": "invalid_solver_option", "error_code": "SOLVER_OPTION_INCOMPATIBLE",

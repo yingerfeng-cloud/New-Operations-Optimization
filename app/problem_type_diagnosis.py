@@ -19,7 +19,7 @@ SOLVER_CAPABILITIES = {
     "highs": ["LP", "MILP", "QP"],
     "appsi_highs": ["LP", "MILP"],
     "ipopt": ["NLP"],
-    "scip": [],
+    "scip": ["MIQP"],
     "scip/bonmin": [],
     "bonmin": [],
 }
@@ -28,7 +28,7 @@ RECOMMENDED_SOLVERS = {
     "LP": "HiGHS",
     "MILP": "HiGHS",
     "QP": "HiGHS",
-    "MIQP": None,
+    "MIQP": "SCIP",
     "NLP": "Ipopt",
     "MINLP_RESERVED": None,
 }
@@ -225,6 +225,13 @@ def infer_problem_type(
             recommended = None
             supported = False
             diagnostic_errors.append({"field": "solver.highs", "error": "Pyomo highs QP 不可用，请安装已验证的求解依赖"})
+    if inferred == "MIQP":
+        from app.solvers.scip_adapter import scip_version, SCIP_INSTALL_HINT
+
+        if scip_version() is None:
+            recommended = None
+            supported = False
+            diagnostic_errors.append({"field": "solver.scip", "error": SCIP_INSTALL_HINT})
     warnings = _risk_lines(inferred, requested, solver_name, supported)
     function_usage = _function_asset_usage(components or [])
     result = {
@@ -646,5 +653,5 @@ def _risk_lines(inferred: str, requested: str, solver_name: str | None, supporte
     elif inferred != requested:
         warnings.append(f"手动指定 {requested} 与系统诊断 {inferred} 不一致，发布前会强校验。")
     if not supported:
-        warnings.append(f"平台当前未开放原生 {requested} 求解；类型识别不代表求解支持。" if requested in {"QP", "MIQP"} else f"平台求解适配器 {solver_name or 'HiGHS'} 不支持 {requested}。")
+        warnings.append(f"当前求解环境或所选求解器不支持 {inferred}。")
     return warnings

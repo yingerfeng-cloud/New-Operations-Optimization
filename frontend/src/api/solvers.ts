@@ -6,6 +6,7 @@ export interface SolverStatusResponse {
     qp_available?: boolean;
     version?: string | null;
   };
+  scip?: { available: boolean; version?: string | null; message?: string | null };
   ipopt: {
     available: boolean;
     path?: string | null;

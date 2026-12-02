@@ -302,6 +302,9 @@ class JobService:
         }
         semantic_spec = deepcopy(model.semantic_spec or {})
         semantic_spec["build_mode"] = model.build_mode
+        if model.model_problem_type in {"QP", "MIQP"}:
+            semantic_spec["model_problem_type"] = model.model_problem_type
+            semantic_spec["solver"] = model.solver
         if model.build_mode in {"template_based", "domain_builder"}:
             template_code = model_service._template_code(model)
             if template_code:

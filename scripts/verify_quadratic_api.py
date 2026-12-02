@@ -1,6 +1,7 @@
 """Run against a live isolated OptiForge instance. Creates new acceptance models."""
 import argparse
 import json
+import time
 from pathlib import Path
 from uuid import uuid4
 
@@ -69,16 +70,94 @@ def run(client, kind):
         execute("infeasible", m, "INFEASIBLE", parameters={"cap": -1})
         execute("incompatible explicit solver", m, "FAILED", code="SOLVER_UNSUPPORTED_PROBLEM_TYPE", solver="appsi_highs")
         execute("incompatible option", m, "FAILED", code="SOLVER_OPTION_INCOMPATIBLE", solver_config={"max_iter": 4})
+    elif kind == "MIQP":
+        integer = [("power", "Integers", 3)]
+        model = publish(package(kind, "minimize", "curvature * (power - 1.3)**2", integer, "power <= cap", {"curvature": 1, "cap": 3}))
+        execute("general integer", model, "SUCCESS", expected=.09, decisions={"power": 1}, mip_gap=0)
+        execute("integer curvature reversal", model, "FAILED", code="QUADRATIC_MODEL_INVALID", parameters={"curvature": -1})
+        execute("integer infeasible", model, "INFEASIBLE", parameters={"cap": -1})
+        execute("incompatible HiGHS", model, "FAILED", code="SOLVER_UNSUPPORTED_PROBLEM_TYPE", solver="HiGHS")
+        mixed = [("power", "Reals", 3), ("online", "Binary", 1)]
+        m = publish(package(kind, "maximize", "7 - (power - 1.3)**2 - .05 * online", mixed,
+                            "power <= 1 + online"))
+        execute("concave mixed maximization", m, "SUCCESS", expected=6.95, decisions={"power": 1.3, "online": 1}, mip_gap=0)
+        m = publish(package(kind, "minimize", "(power - 1.3)**2 + .05 * online", mixed, "power <= 1 + online"))
+        execute("mixed minimum", m, "SUCCESS", expected=.05, decisions={"power": 1.3, "online": 1}, mip_gap=0)
+        rejected = check_response(client.post("/api/formulas/compile", json={"formula": "power**2 <= 4",
+            "formula_type": "constraint", "symbols": {"variables": [{"code": "power", "dimension": []}]}}))
+        assert not rejected["success"] and rejected["compiled_fragment"] is None, rejected
+        records.append({"case": "quadratic constraint", "task": None, "task_status": "REJECTED_AT_COMPILE",
+                        "objective": None, "error": rejected["diagnostics"]})
+        mislabeled = package("QP", "minimize", "(power-1.3)**2", integer, "power <= 3")
+        draft_id = check_response(client.post("/api/models", json=mislabeled))["id"]
+        trial = check_response(client.post(f"/api/models/{draft_id}/test-jobs", json={"parameters": {}}))
+        for _ in range(100):
+            task = check_response(client.get("/api/tasks/" + trial["id"]))
+            if task["status"] == "FAILED":
+                break
+            time.sleep(.1)
+        r = check_response(client.get("/api/tasks/" + task["id"] + "/result"))
+        error = r["solver_route_error"]
+        assert task["status"] == "FAILED" and error["error_code"] == "PROBLEM_TYPE_MISMATCH", r
+        records.append({"case": "integer model labeled QP", "model": draft_id, "task": task["id"],
+                        "task_status": task["status"], "type": error["problem_type"], "objective": None,
+                        "error": error["error_code"], "message": error["message"]})
+    return records
+
+
+def missing_scip(client):
+    status = check_response(client.get("/api/solvers/status"))
+    assert not status["scip"]["available"] and status["highs"]["available"]
+    model = package("MIQP", "minimize", "(power - 1.3)**2", [("power", "Integers", 3)], "power <= 3")
+    model_id = check_response(client.post("/api/models", json=model))["id"]
+    trial = check_response(client.post(f"/api/models/{model_id}/test-jobs", json={"parameters": {}}))
+    for _ in range(100):
+        task = check_response(client.get("/api/tasks/" + trial["id"]))
+        if task["status"] == "FAILED":
+            break
+        time.sleep(.1)
+    assert task["status"] == "FAILED", task["status"]
+    result = check_response(client.get("/api/tasks/" + trial["id"] + "/result"))
+    error = result["solver_route_error"]
+    assert error["error_code"] == "SOLVER_UNAVAILABLE" and error["recommended_solver"] is None
+    assert "requirements-scip.txt" in error["message"]
+    return [{"case": "missing SCIP", "task": trial["id"], "task_status": task["status"], "objective": None,
+             "error": error["error_code"], "route": error, "capability": status["scip"],
+             "commit": task["trace"]["execution_environment"]["platform_commit"]}]
+
+
+def existing_jobs(client):
+    records = []
+    for model, threads in [("economic_dispatch", n) for n in (None, 1, 2, None)] + [("unit_commitment_day_ahead", None)]:
+        settings = {} if threads is None else {"thread_num": threads}
+        task = check_response(client.post("/api/tasks", json={"model_code": model, "async_run": False, **settings}))
+        assert task["status"] == "SUCCESS", (model, task.get("error"))
+        r = check_response(client.get("/api/tasks/" + task["id"] + "/result"))
+        if model == "economic_dispatch":
+            assert abs(r["objective_value"] - 160300) <= .01
+        else:
+            assert r["problem_type"] == "MILP"
+            assert max(item["integrality_violation"] for item in r["solution_evidence"]["variable_checks"]) <= 1e-6
+        records.append({"case": model, "threads": threads, "task": task["id"], "task_status": task["status"],
+                        "type": r["problem_type"], "solver": r["solver_name"], "termination": r["termination_condition"],
+                        "objective": r["objective_value"], "residual": r["solution_evidence"]["max_constraint_violation"],
+                        "commit": r["execution_environment"]["platform_commit"], "error": None})
     return records
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--phase", choices=["qp", "miqp", "missing-scip", "existing"], default="qp")
     parser.add_argument("--url", required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     with httpx.Client(base_url=args.url, timeout=90, trust_env=False) as client:
-        records = run(client, "QP")
+        if args.phase == "missing-scip":
+            records = missing_scip(client)
+        elif args.phase == "existing":
+            records = existing_jobs(client)
+        else:
+            records = run(client, args.phase.upper())
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(records, ensure_ascii=False, indent=2) + "\n")
     for r in records:

@@ -7,6 +7,7 @@ export interface NonlinearDiagnostic {
   involved_variables: string[];
   recommended_strategy: string[];
   supported_by_current_solver: boolean;
+  quadratic_objective?: boolean;
   risk_level: 'low' | 'medium' | 'high';
   message: string;
   converted?: boolean;
@@ -67,7 +68,7 @@ export function analyzeFormulaText(expression: string, variableCodes: string[], 
       function_2d: converted ? '函数资产已通过二维 PWL 转换。' : '检测到未转换的二维函数，请配置函数资产和求解策略。',
       general_nonlinear_function: '检测到一般非线性函数。',
     };
-    rows.push({ expression: text, nonlinear_type: type, involved_variables: involved, recommended_strategy: type === 'bilinear' ? ['mccormick_relaxation', 'piecewise_2d', 'nlp_reserved'] : quadratic ? ['qp', 'piecewise_1d'] : ['piecewise_1d', 'nlp_reserved'], supported_by_current_solver: converted, risk_level: converted ? 'low' : quadratic ? 'medium' : 'high', message: objectiveTerm ? '二次目标将在参数绑定后校验曲率。' : messages[type], converted, blocking: !converted && !quadratic && !objectiveTerm, source });
+    rows.push({ expression: text, nonlinear_type: type, involved_variables: involved, recommended_strategy: type === 'bilinear' ? ['mccormick_relaxation', 'piecewise_2d', 'nlp_reserved'] : quadratic ? ['qp', 'piecewise_1d'] : ['piecewise_1d', 'nlp_reserved'], supported_by_current_solver: converted, risk_level: converted ? 'low' : quadratic ? 'medium' : 'high', quadratic_objective: Boolean(objectiveTerm), message: objectiveTerm ? '二次目标将在参数绑定后校验曲率。' : messages[type], converted, blocking: !converted && !quadratic && !objectiveTerm, source });
   };
   if (!root) {
     if (variableRefs(text, variableCodes).length) add('general_nonlinear_function', variableRefs(text, variableCodes));

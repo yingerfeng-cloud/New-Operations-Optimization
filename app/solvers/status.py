@@ -60,6 +60,7 @@ def solver_status() -> dict[str, Any]:
         highspy_available = False
 
     from app.solvers.highs_adapter import highs_qp_available
+    from app.solvers.scip_adapter import scip_version, SCIP_INSTALL_HINT
 
     ipopt_path = shutil.which("ipopt")
     pyomo_ipopt_available = _solver_available("ipopt")
@@ -76,6 +77,9 @@ def solver_status() -> dict[str, Any]:
             "qp_interface": "pyomo.highs",
             "supported_problem_types": ["LP", "MILP", "QP"],
         },
+        "scip": {"available": scip_version() is not None, "version": scip_version(),
+                 "pyscipopt_version": _package_version("pyscipopt"), "supported_problem_types": ["MIQP"],
+                 "message": None if scip_version() else SCIP_INSTALL_HINT},
         "ipopt": {
             "available": ipopt_available,
             "path": ipopt_path,
@@ -84,8 +88,8 @@ def solver_status() -> dict[str, Any]:
             "message": ipopt_message,
             "supported_problem_types": ["NLP"],
         },
-        "unsupported_problem_types": ["MIQP", "MINLP_RESERVED"],
-        "capability_note": "凸 QP 使用 Pyomo highs。MIQP 和生产 MINLP 尚未开放。",
+        "unsupported_problem_types": ["MINLP_RESERVED"],
+        "capability_note": "凸 QP 使用 Pyomo highs。凸 MIQP 使用可选 SCIP，生产 MINLP 尚未开放。",
         "status": "OK" if ipopt_available else "FAILED",
         "message": ipopt_message,
     }
