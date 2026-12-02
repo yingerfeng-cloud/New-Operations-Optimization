@@ -81,6 +81,7 @@ class ModelTemplateLibrary:
             created_at=timestamp,
             updated_at=timestamp,
         )
+        model_service.assign_copy_code(package, template_code)
         return model_service.create_model(package)
 
     def publish(self, template_code: str) -> dict[str, Any]:

@@ -44,7 +44,7 @@ def install_storage_health(app):
         try:
             return await call_next(request)
         except sqlite3.OperationalError as exc:
-            if getattr(exc, "sqlite_errorcode", 0) & 0xff in {sqlite3.SQLITE_FULL, sqlite3.SQLITE_READONLY, sqlite3.SQLITE_IOERR}:
+            if (getattr(exc, "sqlite_errorcode", 0) or 0) & 0xff in {sqlite3.SQLITE_FULL, sqlite3.SQLITE_READONLY, sqlite3.SQLITE_IOERR}:
                 STORE.persistence_failed = True
                 return readiness()
             raise

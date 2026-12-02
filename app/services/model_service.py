@@ -422,7 +422,6 @@ class ModelService:
             "content_hash", "tested_content_hash", "tested_model_id", "validation_warnings",
             "dry_run_result",
         }))
-        new_code = self._custom_model_code(model)
         copied.name = f"{model.name}-copy"
         copied.version = f"{model.version}-copy"
         copied.status = "developing"
@@ -440,9 +439,14 @@ class ModelService:
                 "managed_default_template", "managed_template_version", "function_update", "component_update",
             }
         }
+        self.assign_copy_code(copied, self._template_code(model))
+        return self.create_model(copied, inherited_dependencies=deepcopy(model.function_dependencies), inherited_components=deepcopy(model.component_dependencies))
+
+    def assign_copy_code(self, copied: ModelPackage, source_template: str | None) -> None:
+        new_code = self._custom_model_code(copied)
         copied.template_id = new_code
-        if copied.build_mode in {"template_based", "domain_builder"}:
-            copied.semantic_spec["template_code"] = self._template_code(model)
+        if source_template:
+            copied.semantic_spec["template_code"] = source_template
         self._replace_model_code(copied.semantic_spec, new_code)
         self._replace_model_code(copied.component_spec, new_code)
         nested_component = (copied.semantic_spec or {}).get("component_spec")
@@ -454,7 +458,6 @@ class ModelService:
         draft_advanced_component = ((copied.model_draft or {}).get("advanced") or {}).get("component_spec")
         if isinstance(draft_advanced_component, dict):
             self._replace_model_code(draft_advanced_component, new_code)
-        return self.create_model(copied, inherited_dependencies=deepcopy(model.function_dependencies), inherited_components=deepcopy(model.component_dependencies))
 
     def find_model_by_code(self, model_code: str) -> ModelView:
         return self.resolve_model(model_code=model_code)
@@ -735,13 +738,13 @@ class ModelService:
     def _is_managed_default(self, model: ModelPackage | ModelView) -> bool:
         return bool((model.ui_metadata or {}).get("managed_default_template")) and str(model.model_family_id or "").startswith("builtin:") and not model.supersedes_model_id
 
-    def _custom_model_code(self, model: ModelView) -> str:
+    def _custom_model_code(self, model: ModelPackage | ModelView) -> str:
         semantic = model.semantic_spec or {}
         component = model.component_spec or {}
         base = str(semantic.get("model_code") or component.get("model_code") or model.template_id or model.id)
         if "_custom_" in base:
             base = base.split("_custom_", 1)[0]
-        return f"{base}_custom_{uuid.uuid4().hex[:4]}"
+        return f"{base}_custom_{uuid.uuid4().hex}"
 
     def _replace_model_code(self, spec: dict[str, Any], new_code: str) -> None:
         if not spec:
@@ -872,7 +875,15 @@ class ModelService:
         # Published versions stay immutable during verification runs.
         if model.published_at:
             return model
-        normalized = self._normalize_component_model(ModelPackage.model_validate(model.model_dump()))
+        package = ModelPackage.model_validate(model.model_dump())
+        origin = self._template_code(package)
+        if (origin and package.template_id == origin and package.name.endswith("-clone")
+                and package.version.endswith("-copy") and not package.supersedes_model_id
+                and not self._is_managed_default(package)):
+            # Older template clones shared the built-in code. Retesting binds the
+            # new independent code before the tested content hash is recorded.
+            self.assign_copy_code(package, origin)
+        normalized = self._normalize_component_model(package)
         normalized = self._normalize_generic_formula_model(normalized)
         normalized = self._apply_generalized_top_level_fields(normalized)
         normalized = self._normalize_time_dimension_contract(normalized)

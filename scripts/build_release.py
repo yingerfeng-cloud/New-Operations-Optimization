@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import io
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -18,7 +19,7 @@ def distribute(path: str):
         return False
     return (path in ROOT_FILES or path.startswith(("app/", "agent_skills/", "explanation_profiles/", "scripts/", "tests/", "config/", "data/examples/", "frontend/src/", "frontend/public/"))
             or path.startswith("frontend/") and len(parts)==2 and Path(path).suffix in {".ts", ".json", ".html"}
-            or path in {"docs/deployment.md","docs/nlp-solver.md","docs/user-manual.md","docs/release-checklist.md"})
+            or path in {"docs/deployment.md","docs/nlp-solver.md","docs/user-manual.md","docs/llm-local-config.md","docs/release-checklist.md"})
 
 
 def build(output):
@@ -39,12 +40,19 @@ def build(output):
                 info.size = len(data)
                 archive.addfile(info,io.BytesIO(data))
                 manifest.append(hashlib.sha256(data).hexdigest()+"  "+name)
+            commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+            dirty = bool(subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=normal"], cwd=ROOT))
+            revision = (json.dumps({"commit": commit, "working_tree_modified": dirty}, sort_keys=True) + "\n").encode()
+            revision_info = tarfile.TarInfo("optiforge/REVISION.json")
+            revision_info.size = len(revision)
+            archive.addfile(revision_info, io.BytesIO(revision))
+            manifest.append(hashlib.sha256(revision).hexdigest() + "  REVISION.json")
             data = ("\n".join(manifest)+"\n").encode()
             info=tarfile.TarInfo("optiforge/SHA256SUMS"); info.size=len(data)
             archive.addfile(info,io.BytesIO(data))
         tmp.flush()
         os.link(tmp.name,output)
-    return len(paths)
+    return len(manifest)
 
 
 if __name__=="__main__":

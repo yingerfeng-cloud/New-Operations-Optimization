@@ -40,7 +40,8 @@ async function solve(api: APIRequestContext, model: ModelAsset, parameters: Reco
 }
 
 async function createPolicyModel(api: APIRequestContext, base: ModelAsset, policy: Record<string, any>, suffix: string) {
-  const source = await json<Record<string, any>>(await api.get(`/api/models/${base.id}`));
+  const source = await json<Record<string, any>>(await api.post(`/api/models/${base.id}/copy`));
+  const copyId = source.id;
   for (const key of ['id', 'created_at', 'updated_at', 'published_at', 'tested_at', 'dry_run_result', 'validation_warnings']) delete source[key];
   source.name = `Real E2E ${suffix}`;
   source.version = 'v0.1-e2e';
@@ -73,7 +74,7 @@ async function createPolicyModel(api: APIRequestContext, base: ModelAsset, polic
     timeSet.horizon = horizon;
     timeSet.time_granularity = policy.interval_minutes;
   }
-  const created = await json<ModelAsset>(await api.post(`/api/models/${base.id}/versions`, { data: source }));
+  const created = await json<ModelAsset>(await api.put(`/api/models/${copyId}`, { data: source }));
   await json<ModelAsset>(await api.post(`/api/models/${created.id}/test`, { data: sample }));
   return json<ModelAsset>(await api.post(`/api/models/${created.id}/publish`));
 }
@@ -116,8 +117,7 @@ test('@real candidate horizon and data-derived horizon use real published contra
   const unitCommitmentVersions = models
     .filter(item => String(item.status).toLowerCase() === 'published' && item.template_id === 'unit_commitment_day_ahead')
     .sort((left, right) => String(right.published_at || '').localeCompare(String(left.published_at || '')));
-  const activeUnitCommitmentVersions = unitCommitmentVersions.filter(item => item.is_active_version === true);
-  for (const model of activeUnitCommitmentVersions.length ? activeUnitCommitmentVersions : unitCommitmentVersions) {
+  for (const model of unitCommitmentVersions) {
     const candidateSchema = await schema(request, model);
     const timeConfig = candidateSchema.ui_metadata?.time_dimension;
     if (timeConfig?.policy === 'runtime_variable' && Array.isArray(candidateSchema.semantic_spec?.sample_runtime_parameters?.load_forecast) && candidateSchema.model_problem_type !== 'NLP') {

@@ -19,7 +19,7 @@ test('@real fixed market model rejects an hourly import and settles the quarter-
   await expect(next).toBeDisabled();
 
   await input.fill(JSON.stringify({
-    delta_t: 0.25, contract_total: 180, contract_price: 360,
+    delivery_date: '2026-12-02', timezone: 'Asia/Shanghai', delta_t: 0.25, contract_total: 180, contract_price: 360,
     load_forecast: Array(96).fill(2.5), max_exposure_ratio: Array(96).fill(1),
     spot_price_forecast: [...Array(24).fill(100), ...Array(72).fill(500)], deviation_penalty: Array(96).fill(0),
   }));
@@ -32,10 +32,11 @@ test('@real fixed market model rejects an hourly import and settles the quarter-
   const task = await response.json();
   expect(task.interval_minutes).toBe(15);
   expect(task.runtime_parameters.delta_t).toBe(0.25);
-  await expect.poll(async () => (await (await request.get(`/api/tasks/${task.id}`)).json()).status).toBe('SUCCESS');
+  await expect.poll(async () => (await (await request.get(`/api/tasks/${task.id}`)).json()).status, { timeout: 45_000 }).toBe('SUCCESS');
   const result = await (await request.get(`/api/tasks/${task.id}/result`)).json();
   expect(result.chart.labels).toEqual(task.runtime_parameters.time_labels);
   expect(result.objective_value).toBe(70800);
   await page.goto(`/results?task=${task.id}`);
+  await expect(page.getByText(/业务日期 2026-12-02（Asia\/Shanghai）/)).toContainText('96 点');
   await expect(page.getByText(/^70,?800$/).first()).toBeVisible();
 });

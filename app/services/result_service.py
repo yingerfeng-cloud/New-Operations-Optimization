@@ -41,6 +41,12 @@ class ResultService:
                     value = payload.get(key)
                     if value is not None:
                         row[key] = value
+                if payload.get("metrics"):
+                    from app.services.task_report import metric_rows
+                    origin = STORE.tasks.get(job_id)
+                    semantic = (origin.request.payload.get("semantic_spec") or {}) if origin else {}
+                    definitions = metric_rows(payload, semantic.get("template_code") or payload.get("model_code"))
+                    row["objective_unit"] = next((m["unit"] for m in definitions if m["key"] == "objective_value"), None)
                 finished_at = payload.get("finished_at") or row.get("finished_at") or ""
                 rows.append((str(finished_at), {"job_id": job_id, "task_id": job_id, **row}))
             rows.sort(key=lambda item: (item[0], item[1]["job_id"]), reverse=True)

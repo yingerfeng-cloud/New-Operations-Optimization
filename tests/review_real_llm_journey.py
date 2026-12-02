@@ -1,7 +1,7 @@
 """Opt-in real-provider acceptance with synthetic inputs and an isolated runtime.
 
-Run with explicit RUNTIME_STORE_PATH and OPTIFORGE_LLM_CONFIG_FILE. Credentials
-stay in the local file and encrypted runtime. This is not a default pytest test.
+The live journey uses OPENAI_API_KEY and the official OpenAI endpoint. Its isolated
+runtime and resumable evidence are separate from application and customer data.
 """
 from copy import deepcopy
 import json
@@ -16,10 +16,13 @@ from uuid import uuid4
 
 
 def main():
-    runtime = Path(os.environ["RUNTIME_STORE_PATH"]).resolve()
-    private = Path("reports/review_20261020_local/real-llm").resolve()
-    if runtime.parent != private or os.environ.get("OPTIFORGE_RUNTIME_STORE") != str(runtime):
-        raise RuntimeError("Use only the dedicated ignored real-LLM review runtime")
+    private = Path(os.environ.get("OPTIFORGE_REVIEW_WORKDIR", "reports/review_20261020_local/real-openai")).resolve()
+    private.mkdir(parents=True, exist_ok=True)
+    runtime = private / "runtime.json"
+    if not os.getenv("OPENAI_API_KEY"):
+        raise RuntimeError("Set OPENAI_API_KEY for the official OpenAI live journey")
+    os.environ.update(RUNTIME_STORE_PATH=str(runtime), OPTIFORGE_RUNTIME_STORE=str(runtime),
+                      OPTIFORGE_DATA_DIR=str(private), LLM_PROVIDER="openai", LLM_ENABLED="true")
     skills_copy = private / "agent_skills"
     if not skills_copy.exists():
         shutil.copytree("agent_skills", skills_copy, ignore=shutil.ignore_patterns(".DS_Store"))
@@ -30,7 +33,7 @@ def main():
     from app.templates.power_templates import get_template
     from tests.review_synthetic_poc import economic_check
 
-    evidence = Path(os.environ.get("OPTIFORGE_REVIEW_EVIDENCE_FILE", "reports/review_20261020_evidence/llm-live-journey.json"))
+    evidence = Path(os.environ.get("OPTIFORGE_REVIEW_EVIDENCE_FILE", str(private / "llm-live-journey.json")))
     evidence.parent.mkdir(parents=True, exist_ok=True)
     resume = "--resume-after-solve" in sys.argv or "--resume-explanation-only" in sys.argv
     report = {"synthetic_inputs": True, "customer_data": False, "real_provider_calls": True, "stages": [], "passed": False}
@@ -50,9 +53,11 @@ def main():
         path.chmod(0o600)
 
     with TestClient(app) as client:
-        config_response = client.post("/api/llm/config/import-local")
-        assert config_response.status_code == 200, "Local import failed (contents withheld)"
+        config_response = client.put("/api/llm/config", json={"provider": "openai", "enabled": True,
+            "model": os.environ.get("OPENAI_MODEL") or "gpt-4.1-mini"})
+        assert config_response.status_code == 200, "OpenAI configuration failed (credentials withheld)"
         config = config_response.json()
+        assert config["provider"] == "openai" and config["base_url"] == "https://api.openai.com/v1"
         report.update(provider=config["provider"], model=config["model"])
 
         def conversation(title):

@@ -6,6 +6,7 @@ def test_official_defaults_and_legacy_ark_credentials_are_isolated(monkeypatch):
     for name in ("LLM_PROVIDER", "LLM_BASE_URL", "LLM_MODEL", "LLM_ENABLED", "OPENAI_MODEL", "OPENAI_API_KEY"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("ARK_API_KEY", "synthetic-ark")
+    monkeypatch.setenv("LLM_MODEL", "previous-provider-endpoint")
     monkeypatch.setattr(STORE, "llm_config", {"provider": "volcengine_ark", "model": "previous", "enabled": True,
                                             "api_key": "synthetic-stored", "base_url": "https://ark.example/v3"})
     service = LLMService()

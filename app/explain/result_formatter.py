@@ -473,6 +473,7 @@ class SolveResultFormatter:
         conflict = False
         hit_lower = False
         hit_upper = False
+        within_bounds = True
         for t_idx, time_label in enumerate(times):
             for item in storage:
                 c = float(charge.get(f"storage_charge[{item},{t_idx}]", 0.0))
@@ -482,10 +483,11 @@ class SolveResultFormatter:
                     action_count += 1
                 if c > 1e-5 and d > 1e-5:
                     conflict = True
-                if s <= 10 + 1e-5:
-                    hit_lower = True
-                if s >= float(context["capacity"][item]) - 1e-5:
-                    hit_upper = True
+                lower = float((context.get("soc_min") or {}).get(item, 0.0))
+                upper = float(context["capacity"][item])
+                hit_lower |= abs(s - lower) <= 1e-5
+                hit_upper |= abs(s - upper) <= 1e-5
+                within_bounds &= lower - 1e-5 <= s <= upper + 1e-5
                 rows.append(
                     {
                         "time": time_label,
@@ -498,7 +500,7 @@ class SolveResultFormatter:
                 )
         profit = float(solver_result.objective_value or 0.0)
         constraint_check = {
-            "soc_within_bounds": True,
+            "soc_within_bounds": within_bounds,
             "soc_hits_lower_bound": hit_lower,
             "soc_hits_upper_bound": hit_upper,
             "charge_discharge_exclusive": not conflict,

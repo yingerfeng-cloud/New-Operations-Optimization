@@ -652,7 +652,10 @@ class LLMService:
         enabled = self.enabled()
         api_key_configured = provider != "disabled" and bool(self._api_key())
         defaults = {"openai": os.getenv("OPENAI_MODEL") or OPENAI_DEFAULT_MODEL, "volcengine_ark": os.getenv("ARK_MODEL", "")}
-        default_model = os.getenv("LLM_MODEL") or defaults.get(provider, "")
+        if provider == "openai":
+            default_model = defaults[provider]
+        else:
+            default_model = os.getenv("LLM_MODEL") or defaults.get(provider, "")
         return {
             "provider": provider,
             "base_url": self._endpoint(provider),

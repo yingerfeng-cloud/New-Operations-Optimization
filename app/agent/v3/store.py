@@ -517,6 +517,10 @@ class AgentV3Store:
                 raise HTTPException(status_code=404, detail="Agent approval not found")
             if approval.get("status") not in {"PENDING", "FAILED", "EXECUTING"}:
                 return copy.deepcopy(approval)
+            if current_identity.get().named:
+                if approval.get("requested_by") in {None, "", "共享令牌", "本地试用"}:
+                    raise HTTPException(409, "旧审批缺少独立提交人的记录，请重新提交")
+                reviewable(current_identity.get(), {approval["requested_by"]})
             task = STORE.agent_tasks.get(str(approval.get("task_id") or ""))
             if not task:
                 raise HTTPException(status_code=404, detail="Agent task not found")
@@ -532,10 +536,6 @@ class AgentV3Store:
             }
             if decision == "approve" and task.get("status") in terminal:
                 raise HTTPException(status_code=409, detail="A terminal task cannot be approved")
-            if current_identity.get().named:
-                if not approval.get("requested_by"):
-                    raise HTTPException(409, "旧审批缺少提交人记录，请重新提交")
-                reviewable(current_identity.get(), {approval["requested_by"]})
             approval["status"] = "EXECUTING" if decision == "approve" else "REJECTED"
             approval["decided_by"] = current_identity.get().name
             approval["decision"] = decision

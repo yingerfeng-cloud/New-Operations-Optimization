@@ -20,7 +20,7 @@ def _reset_llm() -> None:
 
 def test_llm_config_disabled_forces_enabled_false() -> None:
     _reset_llm()
-    res = client.put("/api/llm/config", json={"provider": "disabled", "enabled": True, "model": "doubao-seed-1-6-251015", "api_key": "secret"})
+    res = client.put("/api/llm/config", json={"provider": "disabled", "enabled": True, "model": "gpt-4.1-mini", "api_key": "secret"})
     assert res.status_code == 200, res.text
     body = res.json()
     assert body["provider"] == "disabled"

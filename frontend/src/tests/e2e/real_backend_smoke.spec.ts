@@ -40,7 +40,8 @@ test('@real real backend smoke creates generic model draft and runs backend test
 
   const scenarioSelect = page.getByRole('combobox', { name: '当前场景' });
   await scenarioSelect.click();
-  await page.locator('.ant-select-item-option-content').getByText('日前机组组合优化', { exact: true }).click();
+  await scenarioSelect.fill('日前机组组合优化');
+  await page.locator('.ant-select-item-option').getByText('日前机组组合优化', { exact: true }).click();
   await page.locator('[data-field-code="name"] input').fill('真实后端 UI Smoke');
   await page.getByText('高级编辑：模型编码', { exact: true }).click();
   await page.locator('[data-field-code="model_code"] input').fill(`real_backend_smoke_${Date.now()}`);

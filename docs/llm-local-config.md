@@ -1,4 +1,8 @@
-# 本机火山引擎配置与持久化
+# 本机大模型配置与持久化
+
+服务和模型联网测试默认使用 OpenAI 官方 API。运行服务时注入 `OPENAI_API_KEY`，默认模型为 `gpt-4.1-mini`。本机文件导入可使用 `config/llm.local.example.json`。使用 `python scripts/check_openai.py` 可通过真实工具调用检查连接。
+
+## 旧版方舟配置记录
 
 2026-10-20 在 `docker-data/runtime_store.json` 找到原火山引擎配置和旧密文。Docker Compose 将这个目录挂到 `/app/data`；本机原生启动默认使用 `data/runtime_store.json`，两者是不同运行态。只检查后者找不到配置，不能据此判断设置页未保存。
 

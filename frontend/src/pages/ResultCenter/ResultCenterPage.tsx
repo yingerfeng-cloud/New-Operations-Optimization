@@ -69,6 +69,7 @@ export function ResultCenterPage() {
     ? new Date(latestFinishedAt).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
     : '-';
   const resultViews = resultViewDefinitions(detail.data);
+  const axis = record(detail.data?.time_axis);
 
   return (
     <>
@@ -87,7 +88,7 @@ export function ResultCenterPage() {
             columns={[
               { title: '结果/任务编号', render: (_: unknown, result: SolveResult) => result.task_id || result.job_id || result.id },
               { title: '模型', render: (_: unknown, result: SolveResult) => String(result.model || result.model_id || '-') },
-              { title: <span title="各模型目标函数的含义由建模定义决定，不用于跨模型比较">目标函数值</span>, render: (_: unknown, result: SolveResult) => String(result.objective_value ?? result.total_cost ?? result.metrics?.objective_value ?? result.summary?.objective_value ?? '-') },
+              { title: <span title="各模型目标函数的含义由建模定义决定，不用于跨模型比较">目标函数值</span>, render: (_: unknown, result: SolveResult) => [String(result.objective_value ?? result.total_cost ?? result.metrics?.objective_value ?? result.summary?.objective_value ?? '-'), result.objective_unit].filter(Boolean).join(' ') },
               { title: '最优间隙', render: (_: unknown, result: SolveResult) => String(result.gap ?? result.metrics?.gap ?? result.summary?.gap ?? '-') },
               { title: '完成时间', dataIndex: 'finished_at', defaultSortOrder: 'descend', sorter: (left: SolveResult, right: SolveResult) => Date.parse(String(left.finished_at || '')) - Date.parse(String(right.finished_at || '')), render: value => value ? new Date(String(value)).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : '-' },
               { title: '操作', render: (_: unknown, result: SolveResult) => <Button type="link" onClick={() => setId(String(result.task_id || result.job_id || result.id))}>查看报告</Button> },
@@ -109,6 +110,10 @@ export function ResultCenterPage() {
         footer={<Space style={{ width: '100%', justifyContent: 'flex-end' }}>{id && detail.data && <TaskReportActions key={id} taskId={id} />}<Button onClick={() => setId(undefined)}>关闭</Button></Space>}
       >
         <QueryState query={detail} title="结果报告">
+        {Number(axis.horizon) > 0 && <p>
+          {axis.mode === 'dated' ? `业务日期 ${axis.delivery_date}（${axis.timezone}）` : '相对时段'} · {String(axis.horizon)} 点 · 每点 {String(axis.interval_minutes)} 分钟
+          {axis.mode === 'dated' && <> · 从 {String(axis.start)} 至 {String(axis.end)}，左闭右开</>}
+        </p>}
         <ResultKpiStrip result={detail.data} labelMap={labelMap} />
         <Tabs className="section-gap" items={resultViews.map(view => ({ key: view.key, label: view.label, children: <div className="panel"><ResultView view={view} result={detail.data} labelMap={labelMap} /></div> }))} />
         </QueryState>

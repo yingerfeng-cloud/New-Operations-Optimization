@@ -103,7 +103,7 @@ export function Step1BasicInfo({
           <Col xs={24} lg={8}>
             <Card title="模型定位" className="model-step-block" data-section-key="scenario">
               <Form.Item label="业务场景" required>
-                <Select data-testid="scenario-select" aria-label="当前场景" disabled={isAssetMode || scenarioOptions.length === 0} value={b.scenario_id ?? null} placeholder="未选择" options={selectOptions} onChange={onScenario} />
+                <Select data-testid="scenario-select" aria-label="当前场景" showSearch optionFilterProp="label" disabled={isAssetMode || scenarioOptions.length === 0} value={b.scenario_id ?? null} placeholder="未选择" options={selectOptions} onChange={onScenario} />
               </Form.Item>
               {scenarioOptions.length === 0 && !isAssetMode && <Alert className="compact-step-note" showIcon type="warning" title="当前没有可用业务场景" description="系统配置未启用任何业务场景；不会回退到静态场景目录。" />}
               <Form.Item label="建模骨架">
