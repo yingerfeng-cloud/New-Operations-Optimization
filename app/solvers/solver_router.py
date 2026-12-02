@@ -116,15 +116,15 @@ class SolverRouter:
         acceptable_tol: float | None = None,
         progress_callback: SolverProgressCallback | None = None,
     ) -> SolverRunResult:
+        declared = normalize_problem_type(problem_type or self.infer_problem_type_from_model(model))
+        route = self.route(declared, requested_solver)
+        if not route["ok"]:
+            raise SolverRouteError(route)
         actual_type = self.infer_problem_type_from_model(model)
-        declared = normalize_problem_type(problem_type or actual_type)
         if declared != actual_type and {declared, actual_type}.intersection({"QP", "MIQP"}):
             raise SolverRouteError({"ok": False, "status": "problem_type_mismatch", "error_code": "PROBLEM_TYPE_MISMATCH",
                 "problem_type": actual_type, "declared_problem_type": declared,
                 "message": f"声明为 {declared}，参数绑定后的结构为 {actual_type}。"})
-        route = self.route(declared, requested_solver)
-        if not route["ok"]:
-            raise SolverRouteError(route)
         if route["problem_type"] == "QP":
             try:
                 objective, _ = checked_objective(model, "QP")
