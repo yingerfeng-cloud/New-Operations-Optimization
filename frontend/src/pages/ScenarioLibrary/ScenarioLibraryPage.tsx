@@ -78,7 +78,9 @@ export function ScenarioLibraryPage() {
               key={scenario.id}
               className="content-card scenario-library-card"
               title={<div className="scenario-card-title"><Link className="scenario-card-name scenario-model-link" title={`查看${scenario.name}下的模型资产`} to={`/models?${new URLSearchParams({ scenario: scenario.id, scene: scenario.name })}`}>{scenario.name}</Link><StatusTag status={scenario.status} /></div>}
-              extra={<Button size="small" onClick={() => nav(`/models/create?mode=new&scenario=${encodeURIComponent(scenario.id)}`)}>创建空白模型</Button>}
+              extra={scenario.recommendedModel
+                ? <Button type="primary" size="small" onClick={() => nav('/tasks?' + new URLSearchParams({ create: '1', model: scenario.recommendedModel.id, scene: scenario.name }))}>发起测算</Button>
+                : <Button size="small" onClick={() => nav(`/models/create?mode=new&scenario=${encodeURIComponent(scenario.id)}`)}>创建空白模型</Button>}
             >
               <Typography.Paragraph>{scenario.description || '暂无场景说明'}</Typography.Paragraph>
               <MetricGrid columns={3}>

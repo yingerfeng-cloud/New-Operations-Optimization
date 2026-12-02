@@ -4,14 +4,6 @@ async function fill(locator: Locator, value: string) {
   await locator.fill(value);
 }
 
-async function chooseOption(page: Page, select: Locator, name: string | RegExp) {
-  await select.click();
-  const dropdown = page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)');
-  const option = dropdown.locator('.ant-select-item-option').filter({ hasText: name }).first();
-  await expect(option).toBeVisible();
-  await option.click();
-}
-
 async function fillFormulaEditor(page: Page, value: string) {
   const editor = page.getByRole('dialog', { name: '公式编辑器' }).getByLabel('公式表达式').locator('.cm-content');
   await editor.click();

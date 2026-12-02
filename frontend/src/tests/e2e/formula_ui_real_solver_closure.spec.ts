@@ -126,7 +126,9 @@ test('@real UI authoritative artifacts preserve four boundary semantics through 
   await page.getByTestId('model-test-run-button').click();
   const testResponse = await testResponsePromise;
   expect(testResponse.ok(), await testResponse.text()).toBeTruthy();
-  await expect(page.getByText('测试运行结果')).toBeVisible();
+  const testTask = await testResponse.json();
+  await expect.poll(async () => (await (await request.get(`/api/tasks/${testTask.id}`)).json()).status, { timeout: 60_000 }).toBe('SUCCESS');
+  await expect(page.getByText('测试运行结果')).toBeVisible({ timeout: 30_000 });
 
   const publishButton = page.getByRole('button', { name: '发布模型' });
   await expect(publishButton).toBeEnabled();

@@ -1,6 +1,7 @@
 """Single-writer guarantees and readiness for the file-backed deployment."""
 import errno
 import os
+import sqlite3
 from pathlib import Path
 
 from fastapi.responses import JSONResponse
@@ -42,6 +43,11 @@ def install_storage_health(app):
             return readiness()
         try:
             return await call_next(request)
+        except sqlite3.OperationalError as exc:
+            if getattr(exc, "sqlite_errorcode", 0) & 0xff in {sqlite3.SQLITE_FULL, sqlite3.SQLITE_READONLY, sqlite3.SQLITE_IOERR}:
+                STORE.persistence_failed = True
+                return readiness()
+            raise
         except OSError as exc:
             if STORE.persistence_failed or exc.errno in {errno.ENOSPC, errno.EROFS, errno.EIO}:
                 STORE.persistence_failed = True

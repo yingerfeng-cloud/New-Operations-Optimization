@@ -90,9 +90,9 @@ export async function mockApi(page: Page) {
         build_mode: isHydro ? 'component_based' : 'generic_linear',
         model_draft: {
           semantic: {
-            sets: [{ code: 'time', name: '时段' }],
-            parameters: [{ code: 'load', name: '负荷' }],
-            variables: [{ code: 'p', name: '出力', variableType: 'continuous' }],
+            sets: [{ code: 'time', name: '时段', type: 'time_period', values: Array.from({ length: 24 }, (_, i) => i) }],
+            parameters: [{ code: 'load', name: '负荷', dimension: [], defaultValue: 1 }],
+            variables: [{ code: 'p', name: '出力', variableType: 'continuous', dimension: [], lower_bound: 0 }],
           },
           components: isHydro ? [{ component_id: 'hydro_reservoir_balance', enabled: true }] : [],
           formulas: [{ formula_id: 'balance', name: '平衡约束', kind: 'constraint', business_group: '平衡约束', display_formula: 'p ≥ load', dsl_formula: 'p >= load', tokens: [], foreach: [], referenced_sets: [], referenced_parameters: ['load'], referenced_variables: ['p'], free_indices: [], compile_status: 'draft', migration_status: 'needs_review' }],

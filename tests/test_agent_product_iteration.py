@@ -35,7 +35,8 @@ def test_llm_config_enabled_requires_provider_model_key(monkeypatch) -> None:
     monkeypatch.setenv("LLM_MODEL", "")
     monkeypatch.setenv("ARK_MODEL", "")
     _reset_llm()
-    missing_key = client.put("/api/llm/config", json={"provider": "volcengine_ark", "enabled": True, "model": "doubao"})
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    missing_key = client.put("/api/llm/config", json={"provider": "openai", "enabled": True, "model": "gpt-4.1-mini"})
     assert missing_key.status_code == 422
     missing_model = client.put("/api/llm/config", json={"provider": "openai_compatible", "enabled": True, "api_key": "secret"})
     assert missing_model.status_code == 422
@@ -43,10 +44,10 @@ def test_llm_config_enabled_requires_provider_model_key(monkeypatch) -> None:
 
 def test_llm_config_api_key_configured_when_provider_enabled() -> None:
     _reset_llm()
-    res = client.put("/api/llm/config", json={"provider": "volcengine_ark", "enabled": True, "model": "doubao", "api_key": "secret"})
+    res = client.put("/api/llm/config", json={"provider": "openai", "enabled": True, "model": "gpt-4.1-mini", "api_key": "secret"})
     assert res.status_code == 200, res.text
     body = res.json()
-    assert body["provider"] == "volcengine_ark"
+    assert body["provider"] == "openai"
     assert body["enabled"] is True
     assert body["api_key_configured"] is True
     assert "secret" not in res.text

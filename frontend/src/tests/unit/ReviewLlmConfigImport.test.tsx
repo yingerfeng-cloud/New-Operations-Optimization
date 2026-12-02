@@ -4,7 +4,7 @@ import { SettingsPage } from '../../pages/Settings/SettingsPage';
 import { renderWithQueryClient } from '../testUtils';
 
 const api = vi.hoisted(() => ({
-  config: { provider: 'volcengine_ark', enabled: true, model: 'before-import', base_url: 'https://ark.example/v3',
+  config: { provider: 'openai', enabled: true, model: 'before-import', base_url: 'https://api.openai.com/v1',
     api_key_configured: false, local_config_file: '/app/data/llm.local.json', persistence_path: '/app/data/runtime_store.json',
     temperature: 0.2, max_tokens: 4096, timeout_seconds: 60 },
   post: vi.fn(),

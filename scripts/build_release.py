@@ -9,7 +9,7 @@ import tarfile
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-ROOT_FILES = {"requirements.txt", "Dockerfile", "docker-compose.yml", ".dockerignore", "server.py", "solver_adapter.py", "start.sh", "stop.sh", "README.md", "pytest.ini", "OPERATION_MANUAL.md", "PRD.md"}
+ROOT_FILES = {"requirements.txt", "Dockerfile", "docker-compose.yml", ".dockerignore", "server.py", "solver_adapter.py", "start.sh", "stop.sh", "README.md", "pytest.ini", "OPERATION_MANUAL.md", "PRD.md", "package.ps1", ".env.example"}
 
 
 def distribute(path: str):

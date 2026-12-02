@@ -23,7 +23,7 @@ class Acceptance:
         request = Request(self.url + path, data=None if data is None else json.dumps(data).encode(), method=method,
                           headers={"Content-Type": "application/json"})
         try:
-            with urlopen(request, timeout=3) as response:
+            with urlopen(request, timeout=45) as response:
                 code, body = response.status, json.load(response)
         except HTTPError as error:
             code, body = error.code, json.load(error)

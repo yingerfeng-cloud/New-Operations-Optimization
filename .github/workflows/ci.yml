@@ -70,8 +70,21 @@ jobs:
         working-directory: frontend
       - run: npm run build
         working-directory: frontend
+      - name: Install the release Ipopt solver
+        run: bash scripts/ci_ipopt.sh
       - name: Complete default contract regression (includes iteration contracts)
         run: python -m pytest -q
+      - name: Verify official OpenAI function calling when the repository key is available
+        if: github.event_name == 'push'
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        shell: bash
+        run: |
+          if [[ -n "$OPENAI_API_KEY" ]]; then
+            python scripts/check_openai.py
+          else
+            echo 'OpenAI live check unverified because the repository secret is unset.' >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Audit fixed component formulas
         run: python scripts/audit_component_formulas.py --output reports/component_formula_audit.json
       - name: Upload component formula audit

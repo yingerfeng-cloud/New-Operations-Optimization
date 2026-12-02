@@ -2,6 +2,7 @@ name: real-e2e-release-gate
 
 on:
   push:
+    branches: ['codex/production-acceptance-*']
     tags: ['v*']
   workflow_dispatch:
 

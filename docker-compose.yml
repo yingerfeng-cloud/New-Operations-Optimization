@@ -21,7 +21,10 @@ services:
       OPTIMIZATION_PLATFORM_BASE_URL: http://127.0.0.1:8000
       AGENT_PLATFORM_ACCESS_MODE: in_process
       AGENT_ALLOW_IN_PROCESS_PLATFORM_FALLBACK: "false"
-      LLM_ENABLED: "false"
+      LLM_PROVIDER: ${LLM_PROVIDER:-openai}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4.1-mini}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      LLM_ENABLED: ${LLM_ENABLED:-}
     volumes:
       - ./docker-data:/app/data
     healthcheck:

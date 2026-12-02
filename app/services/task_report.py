@@ -89,10 +89,13 @@ def evidence_for(task):
     sem = p.get("semantic_spec") or {}
     code = sem.get("template_code") or sem.get("model_code") or task.request.model_code or result.get("model_code")
     view = task.view()
+    definition = {key: ctx.get(key, p.get(key)) for key in ("semantic_spec", "generic_spec", "component_spec", "objective_config", "input_contract", "output_contract")}
+    recorded_hash = ctx.get("content_hash")
     return {"schema_version": 1, "task_id": task.id, "attempt_id": task.attempt_id,
             "submitted_by": task.trace.get("submitted_by"), "name": task.request.model, "scene": task.request.scene,
             "model_id": task.request.model_id, "model_code": result.get("model_code") or code,
-            "version": ctx.get("version"), "model_hash": ctx.get("content_hash"), "finished_at": task.finished_at,
+            "version": ctx.get("version"), "model_hash": recorded_hash or checksum(encoded(definition)),
+            "model_hash_source": "published_content_hash" if recorded_hash else "frozen_definition_sha256", "frozen_definition": definition, "finished_at": task.finished_at,
             "time_axis": p.get("time_axis") or {"mode": "relative", "horizon": p.get("horizon"), "interval_minutes": p.get("interval_minutes"), "convention": "[start, end)"},
             "time_labels": p.get("time_labels") or (result.get("chart") or {}).get("labels") or [],
             "inputs": view.runtime_parameters, "model_definition": sem,
@@ -104,42 +107,61 @@ def evidence_for(task):
 
 def make_doc(e, report_id, digest, events, status):
     from docx import Document
+    from docx.oxml import OxmlElement
     from docx.oxml.ns import qn
     from docx.shared import Cm, Pt, RGBColor
     doc = Document()
     section = doc.sections[0]
     section.page_width, section.page_height = Cm(21), Cm(29.7)
     section.left_margin = section.right_margin = Cm(2.1)
+    section.top_margin = section.bottom_margin = Cm(1.7)
     styles = doc.styles
     for style in ("Normal", "Title", "Heading 1", "Heading 2"):
         s = styles[style]
-        s.font.name = "Arial"
+        s.font.name = "Arial Unicode MS"
         s.font.color.rgb = RGBColor.from_string("172635")
-        s.element.get_or_add_rPr().rFonts.set(qn("w:eastAsia"), "Microsoft YaHei")
+        s.element.get_or_add_rPr().rFonts.set(qn("w:eastAsia"), "Arial Unicode MS")
     styles["Normal"].font.size = Pt(10)
+    styles["Normal"].paragraph_format.space_after = Pt(3)
+    styles["Normal"].paragraph_format.line_spacing = 1.0
+    styles["Title"].font.size = Pt(24)
+    styles["Heading 1"].font.size = Pt(14)
+    styles["Heading 1"].paragraph_format.space_before = Pt(7)
+    styles["Heading 1"].paragraph_format.space_after = Pt(3)
     doc.add_paragraph("优化任务结果报告", "Title")
     solver, axis = e["solver"], e["time_axis"]
     status_name = {"pending": "待复核", "approved": "已签署归档", "rejected": "已退回"}[status]
     doc.add_paragraph(f"{e['name']}  ·  {status_name}")
     objective = next((m for m in e["metrics"] if m["key"] == "objective_value"), {})
     term = solver.get("termination_condition") or "未记录"
-    doc.add_paragraph(f"目标值 {solver.get('objective_value')} {objective.get('unit', '')}。求解器 {solver.get('solver')}，终止状态 {term}。")
+    def display(value):
+        return f"{value:,.6f}".rstrip('0').rstrip('.') if isinstance(value, float) else value
+
+    conclusion = {"optimal": "最优", "locallyOptimal": "局部最优", "feasible": "可行"}.get(term, term)
+    doc.add_paragraph(f"目标值 {display(solver.get('objective_value'))} {objective.get('unit', '')}。求解器 {solver.get('solver')}，终止状态 {conclusion}（{term}）。")
     if solver.get("local_optimum_warning"):
         doc.add_paragraph("该非线性模型的结果可能是局部最优。")
     def table(headers, rows):
         t = doc.add_table(rows=0, cols=len(headers))
         t.style = "Light Shading Accent 1"
         for values in [headers, *rows]:
-            cells = t.add_row().cells
+            row = t.add_row()
+            row._tr.get_or_add_trPr().append(OxmlElement('w:cantSplit'))
+            if values is headers:
+                row._tr.get_or_add_trPr().append(OxmlElement('w:tblHeader'))
+            cells = row.cells
             for cell, v in zip(cells, values):
-                cell.text = str(v) if v is not None else "未记录"
+                cell.text = str(display(v)) if v is not None else "未记录"
+                for run in cell.paragraphs[0].runs:
+                    run.font.name = 'Arial Unicode MS'
+                    run._element.get_or_add_rPr().rFonts.set(qn('w:eastAsia'), 'Arial Unicode MS')
         return t
     doc.add_heading("任务与模型", 1)
     table(("项目", "快照值"), [("任务编号", e["task_id"]), ("执行批次", e["attempt_id"]), ("模型版本", e["version"]),
-        ("完成时间", e["finished_at"]), ("模型内容 SHA256", e["model_hash"]), ("报告编号", report_id),
+        ("完成时间", e["finished_at"]), ("模型定义 SHA256" if e.get("model_hash_source") == "frozen_definition_sha256" else "模型内容 SHA256", e["model_hash"]), ("报告编号", report_id),
         ("复算数据 SHA256", digest)])
     doc.add_heading("量价核对", 1)
-    table(("指标", "数值", "单位", "数据来源"), [(r["name"], r["value"], r["unit"], r["source"]) for r in e["metrics"]])
+    table(("指标", "数值", "单位", "数据来源"), [(r["name"], str(r["value"]).removesuffix('%') if r['unit'] == '%' else r["value"], r["unit"], r["source"]) for r in e["metrics"]])
     checks = solver.get("constraint_violation_summary") or {}
     doc.add_paragraph(f"已检查约束 {checks.get('checked_count', '未记录')} 项，超过容差 {checks.get('violated_count', '未记录')} 项。")
     doc.add_heading("复核记录", 1)
@@ -153,8 +175,11 @@ def make_doc(e, report_id, digest, events, status):
         doc.add_paragraph("输入未绑定业务日期，按相对时段展示。")
     labels = axis.get("interval_starts") or e.get("time_labels") or []
     if labels:
-        for i in range(0, len(labels), 8):
-            doc.add_paragraph("   ".join(map(str, labels[i:i+8])))
+        if axis.get("mode") == "dated":
+            # The date, zone and exclusive end above define every displayed local clock.
+            labels = [datetime.fromisoformat(label).strftime("%H:%M") for label in labels]
+        for i in range(0, len(labels), 12):
+            doc.add_paragraph("   ".join(map(str, labels[i:i+12])))
     doc.add_paragraph(f"结果中心可下载该报告的复算数据，含实际输入、模型定义、逐点输出和约束检查。来源为任务 {e['task_id']} 的冻结记录。")
     buf = io.BytesIO()
     doc.save(buf)

@@ -16,7 +16,7 @@ test('dirty workspace confirms template switch and cancel preserves the draft', 
   const name = page.locator('[data-field-code="name"] input');
   await name.fill('不得丢失的草稿');
   const templates = page.getByRole('radio', { name: '从模板创建' });
-  await templates.check();
+  await templates.click();
   const dialog = page.getByRole('dialog', { name: '当前草稿尚未保存' });
   await dialog.getByRole('button', { name: '继续编辑' }).click();
   await expect(name).toHaveValue('不得丢失的草稿');

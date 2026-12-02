@@ -62,7 +62,7 @@ def authorize_named(actor: Identity, method: str, path: str):
         return
     if actor.role != "operator" or method == "DELETE":
         raise HTTPException(403, "当前身份没有写入权限")
-    if path.startswith(("/api/llm", "/api/system-config", "/api/agent/skills")) or path.endswith(("/publish", "/offline", "/apply")):
+    if path.startswith(("/api/llm", "/api/system-config", "/api/agent/skills")) or path.endswith(("/publish", "/unpublish", "/offline", "/apply")):
         raise HTTPException(403, "配置、发布和资产审批需要管理员权限")
 
 

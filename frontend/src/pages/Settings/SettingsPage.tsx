@@ -227,7 +227,7 @@ function LlmConfigPanel({ config }: { config?: LlmConfig }) {
       qc.invalidateQueries({ queryKey: ['agent-status'] });
     },
   });
-  const providerOptions = (config?.supported_providers || ['disabled', 'openai_compatible', 'volcengine_ark']).map(value => ({ value, label: value }));
+  const providerOptions = (config?.supported_providers || ['openai', 'disabled', 'openai_compatible', 'volcengine_ark']).map(value => ({ value, label: value === 'openai' ? 'OpenAI 官方 API' : value }));
   return (
     <Card className="content-card llm-config-card" title="大模型配置">
       <Form form={form} layout="vertical" onFinish={save.mutate}>
@@ -235,10 +235,15 @@ function LlmConfigPanel({ config }: { config?: LlmConfig }) {
           <section className="settings-field-group">
             <header><strong>模型接入</strong><span>选择服务商并配置模型入口</span></header>
             <Row gutter={16}>
-              <Col xs={24} md={8}><Form.Item name="provider" label="Provider" rules={[{ required: true }]}><Select options={providerOptions} /></Form.Item></Col>
+              <Col xs={24} md={8}><Form.Item name="provider" label="Provider" rules={[{ required: true }]}><Select options={providerOptions} onChange={value => {
+                if (value !== config?.provider) {
+                  const defaults: Record<string, string> = { openai: 'https://api.openai.com/v1', volcengine_ark: 'https://ark.cn-beijing.volces.com/api/v3' };
+                  form.setFieldsValue({base_url: defaults[value] || '', model: value === 'openai' ? 'gpt-4.1-mini' : '', api_key: ''});
+                } else if (config) form.setFieldsValue({ ...config, api_key: '' });
+              }} /></Form.Item></Col>
               <Col xs={24} md={8}><Form.Item name="enabled" label="启用大模型" valuePropName="checked"><Switch disabled={provider === 'disabled'} /></Form.Item></Col>
               <Col xs={24} md={8}><Form.Item name="model" label="模型 / Endpoint ID"><Input disabled={provider === 'disabled'} /></Form.Item></Col>
-              <Col xs={24}><Form.Item name="base_url" label="Base URL"><Input disabled={provider === 'disabled'} /></Form.Item></Col>
+              <Col xs={24}><Form.Item name="base_url" label="Base URL"><Input disabled={provider === 'disabled' || provider === 'openai'} /></Form.Item></Col>
             </Row>
           </section>
           <section className="settings-field-group">

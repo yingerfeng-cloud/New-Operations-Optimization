@@ -22,7 +22,9 @@ from app.storage.memory_store import STORE
 from app.services.llm_gateway_runtime import llm_gateway_runtime
 
 
-SUPPORTED_PROVIDERS = {"volcengine_ark", "openai_compatible", "disabled"}
+OPENAI_BASE_URL = "https://api.openai.com/v1"
+OPENAI_DEFAULT_MODEL = "gpt-4.1-mini"
+SUPPORTED_PROVIDERS = {"openai", "volcengine_ark", "openai_compatible", "disabled"}
 logger = logging.getLogger(__name__)
 
 
@@ -587,7 +589,10 @@ class LLMService:
                    "transport_max_attempts", "circuit_failure_threshold", "circuit_cooldown_seconds", "http2", "api_key"}
         if not isinstance(body, dict) or body.keys() - allowed:
             raise HTTPException(status_code=422, detail="配置文件包含不支持的字段；请使用 llm.local.example.json 的格式。")
-        for field in ("provider", "base_url", "model", "api_key"):
+        fields = ["provider", "base_url", "model"]
+        if body.get("provider") != "openai" or not os.environ.get("OPENAI_API_KEY") or body.get("api_key"):
+            fields.append("api_key")
+        for field in fields:
             if not isinstance(body.get(field), str) or not body[field].strip():
                 raise HTTPException(status_code=422, detail=f"请在本机配置文件中填写 {field}。")
             body[field] = body[field].strip()
@@ -614,24 +619,44 @@ class LLMService:
 
     def _override(self, key: str, default: Any = None) -> Any:
         with STORE.lock:
-            value = STORE.llm_config.get(key, default)
-        return value
+            stored = STORE.llm_config
+            # Old installations implicitly selected Ark. Keep its saved settings on disk
+            # while starting the new official profile with its own endpoint and credentials.
+            if (stored.get("provider") == "volcengine_ark" and not stored.get("provider_selected")
+                    and (os.getenv("LLM_PROVIDER") or "openai") == "openai"
+                    and key in {"provider", "base_url", "model", "enabled", "api_key", "key_ciphertext", "last_imported_from"}):
+                return default
+            return stored.get(key, default)
+
+    def _provider(self):
+        return self._override("provider", os.getenv("LLM_PROVIDER") or "openai")
+
+    def _endpoint(self, provider):
+        if provider == "openai":
+            return OPENAI_BASE_URL
+        default = os.getenv("LLM_BASE_URL")
+        if provider == "volcengine_ark":
+            default = default or os.getenv("ARK_BASE_URL") or "https://ark.cn-beijing.volces.com/api/v3"
+        return str(self._override("base_url", default or OPENAI_BASE_URL)).rstrip("/")
 
     def enabled(self) -> bool:
-        provider = str(self._override("provider", os.getenv("LLM_PROVIDER", "volcengine_ark")) or "disabled")
+        provider = self._provider()
         if provider == "disabled":
             return False
-        value = self._override("enabled", os.getenv("LLM_ENABLED", "false"))
+        default = os.getenv("LLM_ENABLED") or (provider == "openai" and bool(self._api_key()))
+        value = self._override("enabled", default)
         return str(value).strip().lower() in {"1", "true", "yes", "on"}
 
     def config(self) -> dict[str, Any]:
-        provider = self._override("provider", os.getenv("LLM_PROVIDER", "volcengine_ark"))
+        provider = self._provider()
         enabled = self.enabled()
-        api_key_configured = False if provider == "disabled" else bool(self._api_key())
+        api_key_configured = provider != "disabled" and bool(self._api_key())
+        defaults = {"openai": os.getenv("OPENAI_MODEL") or OPENAI_DEFAULT_MODEL, "volcengine_ark": os.getenv("ARK_MODEL", "")}
+        default_model = os.getenv("LLM_MODEL") or defaults.get(provider, "")
         return {
             "provider": provider,
-            "base_url": str(self._override("base_url", os.getenv("LLM_BASE_URL", os.getenv("ARK_BASE_URL", "https://ark.cn-beijing.volces.com/api/v3")))).rstrip("/"),
-            "model": self._override("model", os.getenv("LLM_MODEL", os.getenv("ARK_MODEL", ""))),
+            "base_url": self._endpoint(provider),
+            "model": self._override("model", default_model),
             "timeout_seconds": float(self._override("timeout_seconds", os.getenv("LLM_TIMEOUT_SECONDS", "60"))),
             "temperature": float(self._override("temperature", os.getenv("LLM_TEMPERATURE", "0.2"))),
             "max_tokens": int(self._override("max_tokens", os.getenv("LLM_MAX_TOKENS", "4096"))),
@@ -660,6 +685,19 @@ class LLMService:
         provider = str(updates.get("provider", self.config()["provider"]) or "disabled")
         if provider not in SUPPORTED_PROVIDERS:
             raise HTTPException(status_code=422, detail=f"当前 Provider 尚未支持: {provider}")
+        if provider == "openai":
+            if str(updates.get("base_url", OPENAI_BASE_URL)).rstrip("/") != OPENAI_BASE_URL:
+                raise HTTPException(422, "OpenAI 官方连接须使用 https://api.openai.com/v1")
+            updates["base_url"] = OPENAI_BASE_URL
+            if provider != previous["provider"]:
+                updates.setdefault("model", os.getenv("OPENAI_MODEL") or OPENAI_DEFAULT_MODEL)
+        elif provider != previous["provider"]:
+            updates.setdefault("model", "")
+            updates.setdefault("base_url", "https://ark.cn-beijing.volces.com/api/v3" if provider == "volcengine_ark" else OPENAI_BASE_URL)
+        endpoint = str(updates.get("base_url", previous["base_url"])).rstrip("/")
+        changed = provider != previous["provider"] or endpoint != previous["base_url"]
+        if changed or body.get("clear_api_key"):
+            updates.update(key_ciphertext="", key_storage="")
         if provider == "disabled":
             updates["enabled"] = False
             updates["model"] = ""
@@ -667,7 +705,7 @@ class LLMService:
             updates["key_storage"] = ""
         else:
             enabled = str(updates.get("enabled", self.enabled())).strip().lower() in {"1", "true", "yes", "on"}
-            api_key = str(body.get("api_key") or self._api_key() or "")
+            api_key = str(body.get("api_key") or self._api_key(provider, endpoint, saved=not changed and not body.get("clear_api_key")) or "")
             model = str(updates.get("model", self.config().get("model") or "") or "")
             if enabled and (not model.strip() or not api_key.strip()):
                 raise HTTPException(status_code=422, detail="Provider enabled requires both Model / Endpoint ID and API Key.")
@@ -678,6 +716,12 @@ class LLMService:
             updates["key_ciphertext"] = ""
             updates["key_storage"] = ""
         updates.pop("api_key", None)
+        updates["provider"] = provider
+        updates["provider_selected"] = True
+        with STORE.lock:
+            if STORE.llm_config.get("provider") not in {None, provider}:
+                for field, value in (("key_ciphertext",""), ("key_storage",""), ("model", previous["model"]), ("base_url", endpoint), ("enabled",previous["enabled"])):
+                    updates.setdefault(field, value)
         self._validate_runtime_config({**self.config(), **updates})
         updates["last_updated_at"] = datetime.now(timezone.utc).isoformat()
         with STORE.lock:
@@ -918,9 +962,9 @@ class LLMService:
         if not config["enabled"] or config["provider"] == "disabled":
             return DisabledFallbackAdapter(config, "")
         if config["provider"] == "volcengine_ark":
-            return VolcengineArkAdapter(config, self._api_key())
-        if config["provider"] == "openai_compatible":
-            return OpenAICompatibleAdapter(config, self._api_key())
+            return VolcengineArkAdapter(config, self._api_key(config['provider'], config['base_url']))
+        if config["provider"] in {"openai", "openai_compatible"}:
+            return OpenAICompatibleAdapter(config, self._api_key(config['provider'], config['base_url']))
         raise HTTPException(status_code=422, detail=f"当前 Provider 尚未支持: {config['provider']}")
 
     def _parse_json(self, content: str) -> dict[str, Any]:
@@ -970,10 +1014,19 @@ class LLMService:
             return "Check Base URL and Model / Endpoint ID."
         return "Check provider reachability, Base URL, Model / Endpoint ID, and timeout settings."
 
-    def _api_key(self) -> str:
-        env_key = os.getenv("LLM_API_KEY", os.getenv("ARK_API_KEY", ""))
-        if env_key:
-            return str(env_key)
+    def _api_key(self, provider=None, endpoint=None, *, saved=True) -> str:
+        provider = provider or self._provider()
+        endpoint = endpoint or self._endpoint(provider)
+        if provider == "openai" and endpoint == OPENAI_BASE_URL:
+            env_key = os.getenv("OPENAI_API_KEY")
+        elif provider == "volcengine_ark":
+            env_key = os.getenv("ARK_API_KEY") if endpoint == (os.getenv("ARK_BASE_URL") or "https://ark.cn-beijing.volces.com/api/v3").rstrip("/") else None
+        else:
+            env_key = None
+        if provider == os.getenv("LLM_PROVIDER") and endpoint == (os.getenv("LLM_BASE_URL") or (OPENAI_BASE_URL if provider == "openai" else "")).rstrip("/"):
+            env_key = env_key or os.getenv("LLM_API_KEY")
+        if env_key or not saved or provider != self._provider() or endpoint != self._endpoint(provider):
+            return env_key or ""
         legacy = self._override("api_key", "")
         if legacy:
             return str(legacy)
@@ -1040,7 +1093,7 @@ class LLMService:
         with STORE.lock:
             if STORE.llm_config:
                 return "runtime_store"
-        env_keys = ["LLM_PROVIDER", "LLM_BASE_URL", "ARK_BASE_URL", "LLM_MODEL", "ARK_MODEL", "LLM_API_KEY", "ARK_API_KEY", "LLM_ENABLED"]
+        env_keys = ["OPENAI_API_KEY", "OPENAI_MODEL", "LLM_PROVIDER", "LLM_BASE_URL", "ARK_BASE_URL", "LLM_MODEL", "ARK_MODEL", "LLM_API_KEY", "ARK_API_KEY", "LLM_ENABLED"]
         return "env" if any(os.getenv(key) for key in env_keys) else "default"
 
 
