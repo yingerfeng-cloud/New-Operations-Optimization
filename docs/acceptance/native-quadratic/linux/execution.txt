@@ -1,0 +1,33 @@
+Running HiGHS 1.16.0 (git hash: n/a): Copyright (c) 2026 under MIT licence terms
+Includes third-party software components, see THIRD_PARTY_NOTICES.md for full details
+Linux-7.0.14-linuxkit-aarch64-with-glibc2.41 3.12.16 6.11.0 1.16.0
+Ipopt 3.14.20 (Linux aarch64), ASL(20231111)
+
+missing SCIP OPT-32FDFB28AE FAILED None SOLVER_UNAVAILABLE
+Looking in links: /wheels
+Processing /wheels/pyscipopt-6.3.0-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl (from -r requirements-scip.txt (line 2))
+Installing collected packages: pyscipopt
+Successfully installed pyscipopt-6.3.0
+PySCIPOpt 6.3.0 SCIP 10.0.2
+...................................                                      [100%]
+35 passed in 42.92s
+minimize OPT-75987AB965 SUCCESS 7.09 None
+minimize curvature reversal OPT-59D06B25EF FAILED None QUADRATIC_MODEL_INVALID
+maximize OPT-C35FE297BD SUCCESS 6.91 None
+maximize curvature reversal OPT-1D503B07BA FAILED None QUADRATIC_MODEL_INVALID
+infeasible OPT-23578D9A41 INFEASIBLE None None
+incompatible explicit solver OPT-96B2AD3AE3 FAILED None SOLVER_UNSUPPORTED_PROBLEM_TYPE
+incompatible option OPT-4E93C10C48 FAILED None SOLVER_OPTION_INCOMPATIBLE
+general integer OPT-B20770A981 SUCCESS 0.09000000000000002 None
+integer curvature reversal OPT-1AB6B949B0 FAILED None QUADRATIC_MODEL_INVALID
+integer infeasible OPT-76DA48CAB7 INFEASIBLE None None
+incompatible HiGHS OPT-F2D943A542 FAILED None SOLVER_UNSUPPORTED_PROBLEM_TYPE
+concave mixed maximization OPT-90C437158F SUCCESS 6.95 None
+mixed minimum OPT-851D81B4B7 SUCCESS 0.05 None
+quadratic constraint None REJECTED_AT_COMPILE None [{'code': 'FORMULA_CLASS_NOT_DIRECTLY_COMPILABLE', 'severity': 'error', 'stage': 'classification', 'message': 'quadratic 表达式不能直接进入通用线性 Builder。', 'start': 0, 'end': 13, 'expected': 'linear', 'actual': 'quadratic', 'fixHint': '建议使用 explicit_pwl_reformulation，不要自动改写原公式语义。'}]
+integer model labeled QP OPT-AE48CDB20C FAILED None PROBLEM_TYPE_MISMATCH
+economic_dispatch OPT-F3EDD0FE62 SUCCESS 160300.0 None
+economic_dispatch OPT-91D2EA88AC SUCCESS 160300.0 None
+economic_dispatch OPT-4ABCB77604 SUCCESS 160300.0 None
+economic_dispatch OPT-15604C2BDC SUCCESS 160300.0 None
+unit_commitment_day_ahead OPT-ECC0A00AB1 SUCCESS 161100.0 None

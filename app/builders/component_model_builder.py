@@ -43,7 +43,10 @@ class ComponentModelBuilder:
                 f"Model requires {', '.join(required_list)}; IPOPT/Bonmin route is reserved but not forced during build."
             )
         else:
-            check_solver_capability(str(solver_name), required_list)
+            # Quadratic routing depends on the compiled, parameter-bound model.
+            remaining = [item for item in required_list if item not in {"QP", "MIQP"}]
+            if remaining:
+                check_solver_capability(str(solver_name), remaining)
         context = create_component_context(model_spec, runtime_parameters)
         if solver_route_warnings:
             context.setdefault("metadata", {}).setdefault("solver_route_warnings", []).extend(solver_route_warnings)

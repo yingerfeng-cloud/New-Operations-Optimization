@@ -503,7 +503,7 @@ export function ModelCreationPage() {
   const validationErrorCount = Object.values(validation.sections).flatMap(section => section.errors).length;
   const pendingCheckCount = Object.values(validation.sections).filter(section => section.status === 'pending').length;
   const selectedSolver = normalized.basic_info.solver.toLowerCase();
-  const solverAvailable = solverStatus.data ? selectedSolver === 'highs' ? solverStatus.data.highs?.available : selectedSolver === 'ipopt' ? solverStatus.data.ipopt?.available : false : undefined;
+  const solverAvailable = solverStatus.data ? selectedSolver === 'highs' ? (validation.problemType === 'QP' ? solverStatus.data.highs?.qp_available : solverStatus.data.highs?.available) : selectedSolver === 'ipopt' ? solverStatus.data.ipopt?.available : selectedSolver === 'scip' ? solverStatus.data.scip?.available : false : undefined;
   const visibleStepLimit = showAllValidation ? stepMeta.length - 1 : Math.max(step, visitedThrough);
   const visibleSteps = stepMeta.slice(0, visibleStepLimit + 1);
   const visibleSectionKeys = visibleSteps.flatMap(item => item.sectionKeys);

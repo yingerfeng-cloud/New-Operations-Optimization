@@ -77,8 +77,7 @@ class JobRunner:
                 self._log(task, "INFO", f"开始构建模型 model_code={model_code}, build_mode={build_mode}")
                 builder = PyomoModelBuilder()
                 model, context = builder.build(semantic_spec, runtime)
-                from app.solvers.run_settings import apply_initial_values
-                apply_initial_values(model, task.request.solver_config)
+                from app.solvers.run_settings import apply_initial_values, validate_quadratic_settings
                 task.trace["model_build_seconds"] = round(time.monotonic() - build_started, 4)
                 task.run_metrics.update(self._model_size(model))
                 self._log(
@@ -92,9 +91,15 @@ class JobRunner:
                 declared_problem_type = self._declared_problem_type(semantic_spec)
                 problem_type = self._problem_type(semantic_spec, model)
                 task.trace["problem_type"] = problem_type
+                validate_quadratic_settings(problem_type, task.request)
+                apply_initial_values(model, task.request.solver_config)
                 if declared_problem_type:
                     task.trace["declared_problem_type"] = declared_problem_type
                 if declared_problem_type and declared_problem_type != problem_type:
+                    if {declared_problem_type, problem_type}.intersection({"QP", "MIQP"}):
+                        raise SolverRouteError({"ok": False, "status": "problem_type_mismatch", "error_code": "PROBLEM_TYPE_MISMATCH",
+                            "problem_type": problem_type, "declared_problem_type": declared_problem_type,
+                            "message": f"声明为 {declared_problem_type}，参数绑定后的结构为 {problem_type}，请重新校验模型。"})
                     self._log(
                         task,
                         "INFO",
@@ -111,11 +116,11 @@ class JobRunner:
                     declared_route = solver_router.route(problem_type, declared_solver)
                     # Inherited template solver metadata is a preference. The
                     # actual structure can become LP when k=0, or NLP in a clone.
-                    if declared_route.get("status") != "solver_unsupported_problem_type":
+                    if problem_type in {"QP", "MIQP"} or declared_route.get("status") != "solver_unsupported_problem_type":
                         requested_solver = declared_solver
                 route = solver_router.route(problem_type, requested_solver)
                 task.request.solver = str(route.get("selected_solver") or requested_solver or route.get("recommended_solver") or "auto")
-                task.trace["execution_environment"] = execution_environment(task.request, route.get("selected_solver"))
+                task.trace["execution_environment"] = execution_environment(task.request, route.get("selected_solver"), problem_type)
                 if not route["ok"]:
                     raise SolverRouteError(route)
                 self._initialize_solver_progress(
@@ -141,12 +146,13 @@ class JobRunner:
                     status=solver_result.status,
                     objective=solver_result.objective_value,
                     gap=solver_result.mip_gap,
+                    best_bound=solver_result.best_bound,
                 )
                 task.run_metrics.update(
                     {
                         "solver_status": solver_result.status,
                         "objective_value": solver_result.objective_value,
-                        "solver_gap": None,
+                        "solver_gap": solver_result.mip_gap,
                     }
                 )
                 self._log(task, "INFO", f"求解完成，{solver_result.solver_log}，耗时={task.trace['solve_seconds']}s")
@@ -169,7 +175,7 @@ class JobRunner:
                     return
                 elapsed = time.monotonic() - started
                 raw_termination = str(getattr(solver_result, "raw_termination_condition", "") or "").lower()
-                if elapsed > float(task.request.time_limit_seconds) or "max" in raw_termination and "time" in raw_termination:
+                if problem_type not in {"QP", "MIQP"} and (elapsed > float(task.request.time_limit_seconds) or "max" in raw_termination and "time" in raw_termination):
                     self._log(task, "ERROR", "任务超过 time_limit_seconds，已标记超时，请检查模型规模、求解器状态或约束可行性。")
                     self._finish(task, status="TIMEOUT", error=f"任务超过 time_limit_seconds={task.request.time_limit_seconds}，已自动标记超时。")
                     return
@@ -192,6 +198,12 @@ class JobRunner:
                     "solver": route["selected_solver"],
                     "solver_name": solver_result.solver_name or route["selected_solver"],
                     "solver_type": solver_result.solver_type or problem_type,
+                    "solver_interface": solver_result.solver_interface,
+                    "solver_version": solver_result.solver_version,
+                    "equivalent_reformulation": solver_result.equivalent_reformulation,
+                    "solver_status": solver_result.status,
+                    "best_bound": solver_result.best_bound,
+                    "mip_gap": solver_result.mip_gap,
                     "solver_available": solver_result.solver_available,
                     "problem_type": problem_type,
                     "termination_condition": solver_result.termination_condition or solver_result.raw_termination_condition,
@@ -225,6 +237,9 @@ class JobRunner:
                     "finished_at": now_text(),
                     **formatted,
                 }
+                if problem_type in {"QP", "MIQP"}:
+                    gap = solver_result.mip_gap
+                    result.setdefault("metrics", {})["gap"] = f"{100 * gap:.4g}%" if gap is not None else "—"
                 explanation_request = runtime.get("_explanation_request") if isinstance(runtime.get("_explanation_request"), dict) else {}
                 from app.services.solution_evidence import solution_evidence
                 result["execution_environment"] = deepcopy(task.trace["execution_environment"])
@@ -257,7 +272,7 @@ class JobRunner:
                     if business_cost is None:
                         business_cost = task.objective_value
                     task.cost = float(business_cost) if business_cost is not None else 0.0
-                    task.gap = str(result.get("metrics", {}).get("gap") or "0.00%")
+                    task.gap = str(result.get("metrics", {}).get("gap") or "—")
                     task.risk = str(result.get("metrics", {}).get("risk") or "low")
                     if runtime.get("_model_test"):
                         from app.services.model_service import model_service
@@ -329,7 +344,10 @@ class JobRunner:
     @staticmethod
     def _solver_failure_result(task: TaskRecord, result: Any) -> dict[str, Any]:
         return {"status": result.status.upper(), "solver_status": result.status,
-                "solver_name": result.solver_name, "solver_type": result.solver_type,
+                "solver_name": result.solver_name, "solver_type": result.solver_type, "problem_type": result.solver_type,
+                "solver_version": result.solver_version, "solver_interface": result.solver_interface,
+                "equivalent_reformulation": result.equivalent_reformulation, "solve_time": result.solve_time,
+                "best_bound": result.best_bound, "mip_gap": result.mip_gap, "objective_value": None,
                 "termination_condition": result.raw_termination_condition,
                 "solver_log": result.solver_log, "message": result.message,
                 "trace": task.trace, "logs": task.logs, "run_metrics": task.run_metrics}
@@ -582,11 +600,13 @@ class JobRunner:
         status: str,
         objective: float | None,
         gap: float | None,
+        best_bound: float | None = None,
     ) -> None:
         self._record_solver_progress(task, {
             "kind": "final",
             "elapsed_seconds": task.trace.get("solve_seconds"),
             "incumbent_objective": objective,
+            "best_bound": best_bound,
             "gap": gap,
         })
         with STORE.lock:

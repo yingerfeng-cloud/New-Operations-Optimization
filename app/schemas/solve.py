@@ -26,7 +26,16 @@ TaskStatus = Literal[
 ]
 
 
-class SolveRequest(BaseModel):
+class SolverOptions(BaseModel):
+    solver: str = "auto"
+    mip_gap: float = 0.001
+    time_limit_seconds: float = Field(default=300, gt=0, le=86400)
+    thread_num: int | None = None
+    presolve: bool = True
+    solver_config: dict[str, Any] = Field(default_factory=dict)
+
+
+class SolveRequest(SolverOptions):
     model_config = ConfigDict(protected_namespaces=())
 
     scene: str = "power optimization"
@@ -35,19 +44,13 @@ class SolveRequest(BaseModel):
     model_id: str | None = None
     horizon: int | None = None
     interval_minutes: int | None = None
-    solver: str = "auto"
     mode: str = "business_semantic"
-    mip_gap: float = 0.001
-    time_limit_seconds: float = Field(default=300, gt=0, le=86400)
-    thread_num: int | None = None
-    presolve: bool = True
     async_run: bool = True
     idempotency_key: str | None = None
     max_retries: int = 0
     objective_config: dict[str, Any] = Field(default_factory=dict)
     constraint_config: dict[str, Any] = Field(default_factory=dict)
     runtime_parameters: dict[str, Any] = Field(default_factory=dict)
-    solver_config: dict[str, Any] = Field(default_factory=dict)
     parameters: dict[str, Any] = Field(default_factory=dict)
     payload: dict[str, Any] = Field(default_factory=dict)
 

@@ -1,0 +1,32 @@
+{
+  "commit": "a4c0fb6f60cdf18a54688f6ffeeeed6e728491b8",
+  "model": "MODEL-1BA2D091",
+  "task": "OPT-1260CC3FFA",
+  "task_status": "FAILED",
+  "error": {
+    "ok": false,
+    "status": "solver_unsupported_problem_type",
+    "problem_type": "MIQP",
+    "recommended_solver": null,
+    "selected_solver": null,
+    "available": false,
+    "supported_problem_types": [],
+    "error_code": "SOLVER_UNSUPPORTED_PROBLEM_TYPE",
+    "message": "平台当前未开放原生 MIQP 求解；类型识别或 PWL 转换不代表原生求解能力。"
+  },
+  "installed_capabilities": {
+    "available": true,
+    "version": "1.15.1",
+    "qp_available": true,
+    "qp_interface": "pyomo.highs",
+    "supported_problem_types": [
+      "LP",
+      "MILP",
+      "QP"
+    ]
+  },
+  "unsupported": [
+    "MIQP",
+    "MINLP_RESERVED"
+  ]
+}

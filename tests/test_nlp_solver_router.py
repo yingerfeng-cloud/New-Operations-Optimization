@@ -69,7 +69,7 @@ def test_nlp_router_forwards_ipopt_specific_options() -> None:
     router.adapters["ipopt"] = FakeIpoptAdapter()
     model = pyo.ConcreteModel()
     model.x = pyo.Var(bounds=(0, 2), initialize=1)
-    model.objective = pyo.Objective(expr=(model.x - 1) ** 2)
+    model.objective = pyo.Objective(expr=(model.x - 1) ** 4)
 
     result = router.solve(
         model,

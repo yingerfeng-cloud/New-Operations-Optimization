@@ -1,0 +1,7 @@
+Running HiGHS 1.16.0 (git hash: n/a): Copyright (c) 2026 under MIT licence terms
+Includes third-party software components, see THIRD_PARTY_NOTICES.md for full details
+Linux-7.0.14-linuxkit-aarch64-with-glibc2.41 3.12.16 6.11.0 1.16.0
+Ipopt 3.14.20 (Linux aarch64), ASL(20231111)
+
+.............................                                            [100%]
+29 passed in 41.87s

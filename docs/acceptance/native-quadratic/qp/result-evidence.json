@@ -1,0 +1,264 @@
+{
+  "trial": {
+    "id": "OPT-A299150BBD",
+    "problem_type": "QP",
+    "solver_name": "HiGHS",
+    "solver_status": "optimal",
+    "solver_version": "1.15.1",
+    "solver_interface": "pyomo.highs",
+    "termination_condition": "optimal",
+    "objective_value": 3.2499992543946436e-14,
+    "variable_values": {
+      "power": {
+        "power": 3.0
+      },
+      "reserve": {
+        "reserve": 1.0
+      }
+    },
+    "mip_gap": null,
+    "best_bound": null,
+    "equivalent_reformulation": false,
+    "solve_time": 0.005070084007456899,
+    "displayed_gap": "—",
+    "execution_environment": {
+      "platform_commit": "a4c0fb6f60cdf18a54688f6ffeeeed6e728491b8",
+      "working_tree_modified": false,
+      "observed_at": "2026-12-02 23:30:58",
+      "identity_hash": "ea470f0efb24a30383be856db4802f2b2b71de969cab079924ab235ea4dba92f",
+      "packages": {
+        "pyomo": "6.10.1",
+        "highspy": "1.15.1",
+        "numpy": "2.5.2",
+        "scipy": "unknown"
+      },
+      "python": "3.12.14",
+      "system": "Darwin",
+      "machine": "arm64",
+      "solver": {
+        "name": "HiGHS",
+        "version": "1.15.1",
+        "executable_hash": "unknown",
+        "binary_hash": "27633861039f85ade740e5ddf06e7795989ddcf92566e32d94f0980d09e2782f",
+        "adapter_hash": "feff1a1000e007060a03768f4cd4e87dfe3d632b7aab3f66695d85fbed2e2f0b"
+      },
+      "effective_settings": {
+        "time_limit": 300.0,
+        "threads": "solver_default",
+        "presolve": "solver_default; adapter does not override",
+        "interface": "pyomo.highs"
+      },
+      "requested_settings": {
+        "time_limit_seconds": 300.0,
+        "mip_gap": 0.001,
+        "threads": null,
+        "presolve": true
+      }
+    },
+    "solution_evidence": {
+      "schema_version": 1,
+      "business_inputs": {},
+      "settings": {
+        "backend": "HiGHS",
+        "problem_type": "QP",
+        "mip_gap": 0.001,
+        "time_limit_seconds": 300.0,
+        "thread_num": null,
+        "presolve": true,
+        "nlp_tolerance": null,
+        "max_iter": null,
+        "acceptable_tol": null,
+        "initial_values": {}
+      },
+      "decisions": [
+        {
+          "key": "power[power]",
+          "code": "power",
+          "coordinate": "power",
+          "name": "出力",
+          "unit": "未声明",
+          "definition": {
+            "dimension": [],
+            "unit": "未声明"
+          },
+          "value": 3.0
+        },
+        {
+          "key": "reserve[reserve]",
+          "code": "reserve",
+          "coordinate": "reserve",
+          "name": "备用",
+          "unit": "未声明",
+          "definition": {
+            "dimension": [],
+            "unit": "未声明"
+          },
+          "value": 1.0
+        }
+      ],
+      "constraints": [
+        {
+          "key": "con_出力上限_0_1",
+          "execution_name": "con_出力上限_0_1",
+          "body": 3.999999850000013,
+          "lower": null,
+          "upper": 4.0,
+          "violation": 0.0,
+          "definition": "var_power + var_reserve  <=  4.0",
+          "unit": "按模型约束定义"
+        }
+      ],
+      "metrics": [],
+      "variable_checks": [
+        {
+          "key": "var_power",
+          "violation": 0.0,
+          "integrality_violation": 0.0
+        },
+        {
+          "key": "var_reserve",
+          "violation": 0.0,
+          "integrality_violation": 0.0
+        }
+      ],
+      "max_constraint_violation": 0.0,
+      "objective": {
+        "value": 3.2499992543946436e-14,
+        "definition": "(var_power + var_reserve - 4.0)**2 + (var_reserve - 1.0)**2",
+        "sense": "minimize",
+        "unit": "模型加权目标"
+      }
+    }
+  },
+  "formal": {
+    "id": "OPT-F50CCEEA4A",
+    "problem_type": "QP",
+    "solver_name": "HiGHS",
+    "solver_status": "optimal",
+    "solver_version": "1.15.1",
+    "solver_interface": "pyomo.highs",
+    "termination_condition": "optimal",
+    "objective_value": 3.2499992543946436e-14,
+    "variable_values": {
+      "power": {
+        "power": 3.0
+      },
+      "reserve": {
+        "reserve": 1.0
+      }
+    },
+    "mip_gap": null,
+    "best_bound": null,
+    "equivalent_reformulation": false,
+    "solve_time": 0.003263666993007064,
+    "displayed_gap": "—",
+    "execution_environment": {
+      "platform_commit": "a4c0fb6f60cdf18a54688f6ffeeeed6e728491b8",
+      "working_tree_modified": false,
+      "observed_at": "2026-12-02 23:31:04",
+      "identity_hash": "8e35640a537228dfbd5f1090d0e5f2812d900d6e66413d0c909b8c54e6c0cb0c",
+      "packages": {
+        "pyomo": "6.10.1",
+        "highspy": "1.15.1",
+        "numpy": "2.5.2",
+        "scipy": "unknown"
+      },
+      "python": "3.12.14",
+      "system": "Darwin",
+      "machine": "arm64",
+      "solver": {
+        "name": "HiGHS",
+        "version": "1.15.1",
+        "executable_hash": "unknown",
+        "binary_hash": "27633861039f85ade740e5ddf06e7795989ddcf92566e32d94f0980d09e2782f",
+        "adapter_hash": "feff1a1000e007060a03768f4cd4e87dfe3d632b7aab3f66695d85fbed2e2f0b"
+      },
+      "effective_settings": {
+        "time_limit": 300.0,
+        "threads": "solver_default",
+        "presolve": "solver_default; adapter does not override",
+        "interface": "pyomo.highs"
+      },
+      "requested_settings": {
+        "time_limit_seconds": 300,
+        "mip_gap": 0.001,
+        "threads": null,
+        "presolve": true
+      }
+    },
+    "solution_evidence": {
+      "schema_version": 1,
+      "business_inputs": {},
+      "settings": {
+        "backend": "HiGHS",
+        "problem_type": "QP",
+        "mip_gap": 0.001,
+        "time_limit_seconds": 300,
+        "thread_num": null,
+        "presolve": true,
+        "nlp_tolerance": null,
+        "max_iter": null,
+        "acceptable_tol": null,
+        "initial_values": {}
+      },
+      "decisions": [
+        {
+          "key": "power[power]",
+          "code": "power",
+          "coordinate": "power",
+          "name": "出力",
+          "unit": "未声明",
+          "definition": {
+            "dimension": [],
+            "unit": "未声明"
+          },
+          "value": 3.0
+        },
+        {
+          "key": "reserve[reserve]",
+          "code": "reserve",
+          "coordinate": "reserve",
+          "name": "备用",
+          "unit": "未声明",
+          "definition": {
+            "dimension": [],
+            "unit": "未声明"
+          },
+          "value": 1.0
+        }
+      ],
+      "constraints": [
+        {
+          "key": "con_出力上限_0_1",
+          "execution_name": "con_出力上限_0_1",
+          "body": 3.999999850000013,
+          "lower": null,
+          "upper": 4.0,
+          "violation": 0.0,
+          "definition": "var_power + var_reserve  <=  4.0",
+          "unit": "按模型约束定义"
+        }
+      ],
+      "metrics": [],
+      "variable_checks": [
+        {
+          "key": "var_power",
+          "violation": 0.0,
+          "integrality_violation": 0.0
+        },
+        {
+          "key": "var_reserve",
+          "violation": 0.0,
+          "integrality_violation": 0.0
+        }
+      ],
+      "max_constraint_violation": 0.0,
+      "objective": {
+        "value": 3.2499992543946436e-14,
+        "definition": "(var_power + var_reserve - 4.0)**2 + (var_reserve - 1.0)**2",
+        "sense": "minimize",
+        "unit": "模型加权目标"
+      }
+    }
+  }
+}

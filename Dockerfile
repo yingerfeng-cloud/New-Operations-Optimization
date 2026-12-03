@@ -21,7 +21,7 @@ RUN micromamba run -n base npm run build --prefix /app/frontend
 
 FROM base AS runtime
 
-COPY --chown=$MAMBA_USER:$MAMBA_USER requirements.txt /app/requirements.txt
+COPY --chown=$MAMBA_USER:$MAMBA_USER requirements.txt requirements-scip.txt /app/
 
 RUN micromamba install -y -n base -c conda-forge \
     python=3.12 \
@@ -35,6 +35,9 @@ RUN micromamba install -y -n base -c conda-forge \
     && micromamba clean -a -y
 
 RUN micromamba run -n base python -m pip install --no-cache-dir -r /app/requirements.txt
+
+ARG INSTALL_SCIP=false
+RUN if [ "$INSTALL_SCIP" = true ]; then micromamba run -n base python -m pip install --no-cache-dir -r /app/requirements-scip.txt; fi
 
 COPY --chown=$MAMBA_USER:$MAMBA_USER app/ /app/app/
 COPY --chown=$MAMBA_USER:$MAMBA_USER agent_skills/ /app/agent_skills/
