@@ -36,12 +36,19 @@ def run(client, kind, *, package_smoke=False):
         check_response(client.post(f"/api/models/{model_id}/publish", json={}))
         return model_id
 
-    def execute(label, model_id, expected_status, *, expected=None, decisions=None, code=None, **options):
-        t = check_response(client.post("/api/tasks", json={"model_id": model_id, "async_run": False, **options}))
-        r = check_response(client.get("/api/tasks/" + t["id"] + "/result"))
+    def execute(label, model_id, expected_status, *, expected=None, decisions=None, code=None, via_invoke=False, **options):
+        endpoint = f"/api/models/{model_id}/invoke" if via_invoke else "/api/tasks"
+        if via_invoke:
+            invocation = check_response(client.post(endpoint, json={"options": {"mode": "sync", **options}}))
+            assert invocation["status"] == expected_status, invocation.get("error")
+            t = check_response(client.get("/api/tasks/" + invocation["task_id"]))
+            r = invocation["result"]
+        else:
+            t = check_response(client.post(endpoint, json={"model_id": model_id, "async_run": False, **options}))
+            r = check_response(client.get("/api/tasks/" + t["id"] + "/result"))
         error = r.get("solver_route_error", {})
         evidence = r.get("solution_evidence", {})
-        record = {"case": label, "model": model_id, "task": t["id"], "task_status": t["status"],
+        record = {"case": label, "endpoint": endpoint, "model": model_id, "task": t["id"], "task_status": t["status"],
                   "type": r.get("problem_type") or error.get("problem_type") or t["trace"].get("problem_type"),
                   "solver": r.get("solver_name") or error.get("selected_solver"), "interface": r.get("solver_interface"),
                   "termination": r.get("termination_condition"), "solver_status": r.get("solver_status"),
@@ -50,6 +57,8 @@ def run(client, kind, *, package_smoke=False):
                   "integrality": max((v["integrality_violation"] for v in evidence.get("variable_checks", [])), default=None),
                   "gap": r.get("mip_gap"), "bound": r.get("best_bound"),
                   "commit": t["trace"]["execution_environment"]["platform_commit"]}
+        if via_invoke:
+            record["invocation_id"] = invocation["invocation_id"]
         records.append(record)
         assert t["status"] == expected_status, (record, t.get("error"))
         if code:
@@ -59,6 +68,10 @@ def run(client, kind, *, package_smoke=False):
             assert abs(record["objective"] - expected) < 2e-6 and record["residual"] <= 1e-6, record
             for name, value in decisions.items():
                 assert abs(record["values"][name][name] - value) < 2e-4, record
+            if kind == "MIQP" and "mip_gap" in options:
+                record["requested_gap"] = r["solution_evidence"]["settings"]["mip_gap"]
+                record["effective_gap"] = r["execution_environment"]["identity"]["effective_settings"]["limits/gap"]
+                assert record["requested_gap"] == record["effective_gap"] == options["mip_gap"], record
         if package_smoke:
             identity = r["execution_environment"]["identity"]
             record.update(solver_version=r["solver_version"], solve_seconds=r["solve_time"],
@@ -78,12 +91,15 @@ def run(client, kind, *, package_smoke=False):
         model_id = publish(package(kind, "minimize", formula, variables, constraint))
         options = {"mip_gap": 0} if kind == "MIQP" else {}
         execute(f"packaged {kind}", model_id, "SUCCESS", expected=cost, decisions=decisions, **options)
-        record = records[0]
-        assert (record["solver"], record["interface"], record["termination"]) == (solver, interface, "optimal"), record
-        assert set(record["values"]) == set(decisions) and record["integrality"] <= 1e-6, record
-        assert record["reformulated"] == (kind == "MIQP"), record
-        assert abs(record["original_objective"]["value"] - cost) < 2e-6, record
-        assert all(row["violation"] <= 1e-6 for row in record["variable_checks"]), record
+        if kind == "MIQP":
+            execute("packaged MIQP via model service", model_id, "SUCCESS", expected=cost,
+                    decisions=decisions, via_invoke=True, **options)
+        for record in records:
+            assert (record["solver"], record["interface"], record["termination"]) == (solver, interface, "optimal"), record
+            assert set(record["values"]) == set(decisions) and record["integrality"] <= 1e-6, record
+            assert record["reformulated"] == (kind == "MIQP"), record
+            assert abs(record["original_objective"]["value"] - cost) < 2e-6, record
+            assert all(row["violation"] <= 1e-6 for row in record["variable_checks"]), record
         return records
 
     power = [("power", "Reals", 3)]
@@ -109,6 +125,8 @@ def run(client, kind, *, package_smoke=False):
         execute("concave mixed maximization", m, "SUCCESS", expected=6.95, decisions={"power": 1.3, "online": 1}, mip_gap=0)
         m = publish(package(kind, "minimize", "(power - 1.3)**2 + .05 * online", mixed, "power <= 1 + online"))
         execute("mixed minimum", m, "SUCCESS", expected=.05, decisions={"power": 1.3, "online": 1}, mip_gap=0)
+        execute("mixed minimum via model service", m, "SUCCESS", expected=.05, decisions={"power": 1.3, "online": 1},
+                mip_gap=0, via_invoke=True)
         rejected = check_response(client.post("/api/formulas/compile", json={"formula": "power**2 <= 4",
             "formula_type": "constraint", "symbols": {"variables": [{"code": "power", "dimension": []}]}}))
         assert not rejected["success"] and rejected["compiled_fragment"] is None, rejected

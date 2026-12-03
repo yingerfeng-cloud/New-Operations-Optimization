@@ -220,7 +220,7 @@ jobs:
           & $python -c "from pathlib import Path; import app; from app.solvers.scip_adapter import scip_version; assert Path(app.__file__).resolve().parent.parent == Path.cwd() and scip_version()"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $python -m pytest -n0 -q tests/test_native_quadratic.py tests/test_native_miqp.py
-      - name: Solve one QP and one MIQP through the packaged Windows API
+      - name: Solve packaged QP and compare MIQP task and model service results
         shell: pwsh
         working-directory: ${{ runner.temp }}/solver-check
         env:
@@ -260,7 +260,7 @@ jobs:
           "Source SHA $($receipt.source_sha), ZIP SHA-256 $($receipt.archive_sha256)" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
           foreach ($case in $receipt.cases) {
             $values = $case.values | ConvertTo-Json -Depth 5 -Compress
-            "WINDOWS_SOLVE $($case.type) task=$($case.task) solver=$($case.solver) $($case.solver_version) status=$($case.solver_status) values=$values objective=$($case.objective) max_residual=$($case.residual) integrality=$($case.integrality) gap=$($case.gap) bound=$($case.bound)" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+            "WINDOWS_SOLVE $($case.type) endpoint=$($case.endpoint) task=$($case.task) solver=$($case.solver) $($case.solver_version) status=$($case.solver_status) values=$values objective=$($case.objective) max_residual=$($case.residual) integrality=$($case.integrality) target_gap=$($case.effective_gap) gap=$($case.gap) bound=$($case.bound) termination=$($case.termination)" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
           }
       - name: Upload Windows quadratic solve receipts
         uses: actions/upload-artifact@v4
