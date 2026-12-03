@@ -28,7 +28,7 @@ def package(kind, sense, formula, variables, constraint, parameters=None):
             "objective": {"sense": sense, "terms": [{"dsl_formula": formula}]}}}
 
 
-def run(client, kind):
+def run(client, kind, *, package_smoke=False):
     records = []
     def publish(payload):
         model_id = check_response(client.post("/api/models", json=payload))["id"]
@@ -59,6 +59,32 @@ def run(client, kind):
             assert abs(record["objective"] - expected) < 2e-6 and record["residual"] <= 1e-6, record
             for name, value in decisions.items():
                 assert abs(record["values"][name][name] - value) < 2e-4, record
+        if package_smoke:
+            identity = r["execution_environment"]["identity"]
+            record.update(solver_version=r["solver_version"], solve_seconds=r["solve_time"],
+                          reformulated=r["equivalent_reformulation"], original_objective=evidence["objective"],
+                          variable_checks=evidence["variable_checks"], constraints=evidence["constraints"],
+                          runtime={key: identity[key] for key in ("system", "machine", "python", "packages")})
+
+    if package_smoke:
+        if kind == "QP":
+            variables = [("power", "Reals", 4), ("reserve", "Reals", 4)]
+            formula, constraint = "(power + reserve - 4)**2 + (reserve - 1)**2", "power + reserve <= 4"
+            decisions, cost, solver, interface = {"power": 3, "reserve": 1}, 0, "HiGHS", "pyomo.highs"
+        else:
+            variables = [("power", "Reals", 3), ("online", "Binary", 1)]
+            formula, constraint = "(power - 1.3)**2 + 0.05*online", "power <= 1 + online"
+            decisions, cost, solver, interface = {"power": 1.3, "online": 1}, .05, "SCIP", "PySCIPOpt"
+        model_id = publish(package(kind, "minimize", formula, variables, constraint))
+        options = {"mip_gap": 0} if kind == "MIQP" else {}
+        execute(f"packaged {kind}", model_id, "SUCCESS", expected=cost, decisions=decisions, **options)
+        record = records[0]
+        assert (record["solver"], record["interface"], record["termination"]) == (solver, interface, "optimal"), record
+        assert set(record["values"]) == set(decisions) and record["integrality"] <= 1e-6, record
+        assert record["reformulated"] == (kind == "MIQP"), record
+        assert abs(record["original_objective"]["value"] - cost) < 2e-6, record
+        assert all(row["violation"] <= 1e-6 for row in record["variable_checks"]), record
+        return records
 
     power = [("power", "Reals", 3)]
     if kind == "QP":
@@ -147,7 +173,7 @@ def existing_jobs(client):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--phase", choices=["qp", "miqp", "missing-scip", "existing"], default="qp")
+    parser.add_argument("--phase", choices=["qp", "miqp", "missing-scip", "existing", "package"], default="qp")
     parser.add_argument("--url", required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
@@ -156,9 +182,11 @@ if __name__ == "__main__":
             records = missing_scip(client)
         elif args.phase == "existing":
             records = existing_jobs(client)
+        elif args.phase == "package":
+            records = run(client, "QP", package_smoke=True) + run(client, "MIQP", package_smoke=True)
         else:
             records = run(client, args.phase.upper())
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(records, ensure_ascii=False, indent=2) + "\n")
+    args.output.write_text(json.dumps(records, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     for r in records:
         print(r["case"], r["task"], r["task_status"], r["objective"], r["error"])

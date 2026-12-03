@@ -8,6 +8,7 @@ $RequiredFiles = @(
   "frontend/package.json",
   "frontend/src/main.tsx",
   "requirements.txt",
+  "requirements-scip.txt",
   "server.py",
   "OPERATION_MANUAL.md",
   "docs/visual-acceptance/porcelain-final-2026-10-25/README.md"

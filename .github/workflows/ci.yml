@@ -207,17 +207,68 @@ jobs:
       - name: Build and inspect delivery package
         shell: pwsh
         run: ./package.ps1 -OutputPath "${{ runner.temp }}/optiforge-platform.zip"
-      - name: Install and solve from the extracted Windows package
+      - name: Extract the Windows delivery ZIP and install into a fresh virtual environment
         shell: pwsh
         run: |
-          Expand-Archive "${{ runner.temp }}/optiforge-platform.zip" "${{ runner.temp }}/solver-check"
-          $manifest = Get-ChildItem "${{ runner.temp }}/solver-check" -Recurse -Filter requirements-scip.txt | Select-Object -First 1
-          Set-Location $manifest.DirectoryName
-          python -m pip install -r requirements.txt -r requirements-scip.txt
+          Expand-Archive -LiteralPath "$env:RUNNER_TEMP/optiforge-platform.zip" -DestinationPath "$env:RUNNER_TEMP/solver-check"
+          Set-Location -LiteralPath "$env:RUNNER_TEMP/solver-check"
+          python -m venv "$env:RUNNER_TEMP/solver-venv"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python -c "from app.solvers.scip_adapter import scip_version; assert scip_version()"
+          $python = "$env:RUNNER_TEMP/solver-venv/Scripts/python.exe"
+          & $python -m pip install -r requirements.txt -r requirements-scip.txt
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python -m pytest -n0 -q tests/test_native_quadratic.py tests/test_native_miqp.py
+          & $python -c "from pathlib import Path; import app; from app.solvers.scip_adapter import scip_version; assert Path(app.__file__).resolve().parent.parent == Path.cwd() and scip_version()"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $python -m pytest -n0 -q tests/test_native_quadratic.py tests/test_native_miqp.py
+      - name: Solve one QP and one MIQP through the packaged Windows API
+        shell: pwsh
+        working-directory: ${{ runner.temp }}/solver-check
+        env:
+          PYTHONUTF8: '1'
+          RUNTIME_STORE_PATH: ${{ runner.temp }}/windows-quadratic-store/runtime.json
+          OPTIFORGE_RUNTIME_STORE: ${{ runner.temp }}/windows-quadratic-store/runtime.json
+        run: |
+          $python = "$env:RUNNER_TEMP/solver-venv/Scripts/python.exe"
+          $port = 18379
+          $url = "http://127.0.0.1:$port"
+          $server = Start-Process -FilePath $python -ArgumentList '-m','uvicorn','app.main:app','--host','127.0.0.1','--port',$port -WorkingDirectory (Get-Location).Path -PassThru -NoNewWindow
+          try {
+            $ready = $false
+            for ($i = 0; $i -lt 90; $i++) {
+              if ($server.HasExited) { throw "Packaged API exited with code $($server.ExitCode)" }
+              try { $ready = (Invoke-RestMethod "$url/health" -TimeoutSec 2).ok } catch {}
+              if ($ready) { break }
+              Start-Sleep -Seconds 1
+            }
+            if (-not $ready) { throw "Packaged API did not become ready at $url" }
+            $records = "$env:RUNNER_TEMP/windows-tasks.json"
+            & $python -m scripts.verify_quadratic_api --phase package --url $url --output $records
+            if ($LASTEXITCODE -ne 0) { throw "Packaged quadratic task failed" }
+          } finally {
+            if (-not $server.HasExited) { Stop-Process -Id $server.Id -Force }
+          }
+          $receipt = [ordered]@{
+            source_sha = $env:GITHUB_SHA
+            archive = 'optiforge-platform.zip'
+            archive_sha256 = (Get-FileHash "$env:RUNNER_TEMP/optiforge-platform.zip" -Algorithm SHA256).Hash.ToLowerInvariant()
+            windows_version = [Environment]::OSVersion.VersionString
+            run_id = $env:GITHUB_RUN_ID
+            run_attempt = $env:GITHUB_RUN_ATTEMPT
+            cases = @(Get-Content -LiteralPath $records -Raw | ConvertFrom-Json)
+          }
+          $receipt | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath "$env:RUNNER_TEMP/windows-quadratic-results.json" -Encoding utf8
+          "Source SHA $($receipt.source_sha), ZIP SHA-256 $($receipt.archive_sha256)" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          foreach ($case in $receipt.cases) {
+            $values = $case.values | ConvertTo-Json -Depth 5 -Compress
+            "WINDOWS_SOLVE $($case.type) task=$($case.task) solver=$($case.solver) $($case.solver_version) status=$($case.solver_status) values=$values objective=$($case.objective) max_residual=$($case.residual) integrality=$($case.integrality) gap=$($case.gap) bound=$($case.bound)" | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+          }
+      - name: Upload Windows quadratic solve receipts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-quadratic-results-${{ github.run_id }}
+          path: ${{ runner.temp }}/windows-quadratic-results.json
+          if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         with:
           name: optiforge-platform-delivery-${{ github.run_id }}
