@@ -13,10 +13,11 @@ import {
   ResultBusinessOutputPanel,
   ResultConstraintsPanel,
   ResultExplanationPanel,
-  ResultKpiStrip, QuadraticSolveStatus,
+  ResultKpiStrip,
   ResultMetricsPanel,
   ResultNlpPanel,
 } from '../../features/result-center/ResultPanels';
+import { QuadraticSolveStatus } from '../../features/result-center/QuadraticSolveStatus';
 import { MarketReconciliation } from '../../features/result-center/MarketReconciliation';
 import { TaskReportActions, ReportArchive } from '../../features/result-center/TaskReportActions';
 import { buildResultLabelMap } from '../../features/result-center/resultLabels';

@@ -1,7 +1,14 @@
 import type { TimeDimensionConfig } from '../../time-dimension';
 import { stripSystemTimeParameters } from '../../time-dimension';
 
-export interface TaskDraft { model_id: string; scene?: string; solver: string; horizon?: number; parameters: Record<string, unknown> }
+export interface TaskDraft {
+  model_id: string;
+  scene?: string;
+  solver: string;
+  horizon?: number;
+  parameters: Record<string, unknown>;
+  mipGap?: number;
+}
 
 export function buildTaskPayload(draft: TaskDraft, config: TimeDimensionConfig) {
   const parameters = stripSystemTimeParameters(draft.parameters, config);
@@ -14,6 +21,7 @@ export function buildTaskPayload(draft: TaskDraft, config: TimeDimensionConfig) 
     async_run: true,
   };
   if (draft.scene) payload.scene = draft.scene;
+  if (draft.mipGap !== undefined) payload.mip_gap = draft.mipGap;
   if (config.policy === 'runtime_variable' && draft.horizon != null) {
     (payload.runtime_parameters as Record<string, unknown>).horizon = draft.horizon;
     (payload.parameters as Record<string, unknown>).horizon = draft.horizon;

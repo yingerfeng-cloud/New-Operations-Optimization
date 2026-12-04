@@ -56,6 +56,7 @@ interface ModelTestRequestContext {
   sequence: number;
   draft: ReturnType<typeof normalizeModelDraft>;
   testedSnapshot: string;
+  mipGap?: number | null;
 }
 
 interface ModelTestSuccessContext {
@@ -331,7 +332,12 @@ export function ModelCreationPage() {
     mutationFn: async requestContext => {
       const model = await saveDraftModel(true, requestContext.draft);
       useModelCreationStore.setState({ testSnapshot: { modelId: model.id, snapshot: requestContext.testedSnapshot, contentHash: model.content_hash } });
-      const settings = requestContext.draft.advanced.solver_config;
+      let settings = requestContext.draft.advanced.solver_config;
+      if (requestContext.mipGap !== undefined) {
+        settings = { ...settings };
+        if (requestContext.mipGap === null) delete settings.mip_gap;
+        else settings.mip_gap = requestContext.mipGap;
+      }
       const testedModel = settings ? await testModel(model.id, requestContext.draft.runtime_parameters, settings) : await testModel(model.id, requestContext.draft.runtime_parameters);
       return {
         sequence: requestContext.sequence,
@@ -342,12 +348,13 @@ export function ModelCreationPage() {
     },
   });
 
-  const performModelTest = async () => {
+  const performModelTest = async (mipGap?: number | null) => {
     const capturedDraft = normalizeModelDraft(useModelCreationStore.getState().draft);
     const requestContext: ModelTestRequestContext = {
       sequence: ++testRequestSequenceRef.current,
       draft: capturedDraft,
       testedSnapshot: JSON.stringify(capturedDraft),
+      mipGap,
     };
     try {
       const result = await testRun.mutateAsync(requestContext);
@@ -362,10 +369,10 @@ export function ModelCreationPage() {
     }
   };
 
-  const runModelTest = () => {
+  const runModelTest = (mipGap?: number | null) => {
     if (testInFlightRef.current) return testInFlightRef.current;
     if (activeTest) return Promise.reject(new Error('已有测试任务运行中，请继续查看同一任务。'));
-    const promise = performModelTest().finally(() => { if (testInFlightRef.current === promise) testInFlightRef.current = undefined; });
+    const promise = performModelTest(mipGap).finally(() => { if (testInFlightRef.current === promise) testInFlightRef.current = undefined; });
     testInFlightRef.current = promise;
     return promise;
   };
@@ -551,6 +558,7 @@ export function ModelCreationPage() {
       draft={normalized}
       validation={validation}
       onTest={runModelTest}
+      savedTestResult={testIsCurrent ? savedAssetRef.current : undefined}
       onChange={setDraft}
       pending={testRun.isPending || activeTest}
       testRevisionState={!testedAsset ? 'untested' : testIsCurrent ? 'current' : 'outdated'}

@@ -33,7 +33,9 @@
 任务 `SUCCESS` 表示保存了可用解。请查看 `solver_status`、`termination_condition`、
 `best_bound` 和 `mip_gap`。SCIP 返回 optimal 表示在数值容差内最优，gaplimit 或限时有解表示有可行解、未证明最优。
 有界和间隙时报告 SCIP 对等价模型返回的原生数值；不可得时为 null。
-限时无解记为 TIMEOUT。默认相对 gap 目标是 0.001。要让 SCIP 继续证明最优，可向 `POST /api/tasks` 提交 `{"model_id":"…","mip_gap":0}`，或向 `POST /api/models/{id}/invoke` 提交 `{"options":{"mode":"sync","mip_gap":0}}`。时间等其他停止条件仍然生效。
+限时无解记为 TIMEOUT。MIQP 的试算、正式任务和模型服务在线调试都可以填写“目标相对间隙（mip_gap）”。留空使用默认值 0.001（0.1%），填 0 时 SCIP 会继续尝试证明最优。试算结果会显示最优性、最优界、实际 gap 和停止原因。该设置随单次运行提交。
+
+调用 API 时，可向 `POST /api/tasks` 提交 `{"model_id":"…","mip_gap":0}`，或向 `POST /api/models/{id}/invoke` 提交 `{"options":{"mode":"sync","mip_gap":0}}`。时间等其他停止条件仍然生效。
 
 两个入口使用相同的求解配置。`/invoke` 也接受任务接口的顶层求解字段。两处同时提供时，`options` 中的同名字段优先，`solver_config` 按键合并，其中的具体设置优先于标量选项。可从结果的 `execution_environment.identity.effective_settings["limits/gap"]` 核对实际配置，从 `mip_gap` 和 `termination_condition` 核对最终间隙和停止原因。
 可选依赖版本固定为 PySCIPOpt 6.3.0。[两期页面、API、平台及机组组合实测记录](acceptance/native-quadratic/README.md)

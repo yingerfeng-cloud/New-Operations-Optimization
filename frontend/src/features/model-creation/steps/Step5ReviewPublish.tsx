@@ -2,6 +2,9 @@ import { Alert, Button, Card, Checkbox, Collapse, Descriptions, Space, Tag, Typo
 import { ResizableTable as Table } from '../../../components/ResizableTable';
 import { useEffect, useState } from 'react';
 import type { ModelAsset } from '../../../types/model';
+import type { SolveResult } from '../../../types/result';
+import { MiqpGapInput } from '../../../components/MiqpGapInput';
+import { QuadraticSolveStatus } from '../../result-center/QuadraticSolveStatus';
 import type { ModelDraft } from '../stores/modelCreationStore';
 import type { DraftValidation } from '../utils/validateModelDraft';
 import { requestErrorMessage } from '../../../api/client';
@@ -61,6 +64,7 @@ export function Step5ReviewPublish({
   draft,
   validation,
   onTest,
+  savedTestResult,
   pending,
   testRevisionState = 'untested',
   onFixStep,
@@ -69,7 +73,8 @@ export function Step5ReviewPublish({
 }: {
   draft: ModelDraft;
   validation: DraftValidation;
-  onTest: () => Promise<ModelAsset | unknown> | void;
+  onTest: (mipGap?: number | null) => Promise<ModelAsset | unknown> | void;
+  savedTestResult?: ModelAsset;
   pending?: boolean;
   testRevisionState?: 'untested' | 'current' | 'outdated';
   onFixStep?: (step: number) => void;
@@ -78,14 +83,16 @@ export function Step5ReviewPublish({
 }) {
   draft = activeDraftForBuilderMode(draft);
   draft = { ...draft, components: draft.components.filter(component => component.enabled !== false) };
-  const [testResult, setTestResult] = useState<unknown>();
+  const [completedTest, setCompletedTest] = useState<unknown>();
+  const testResult = completedTest ?? savedTestResult;
+  const [mipGapOverride, setMipGapOverride] = useState<number | null>();
   const [error, setError] = useState('');
   const [nlpRiskAcknowledged, setNlpRiskAcknowledged] = useState(false);
   const [solverStatus, setSolverStatus] = useState<SolverStatusResponse | undefined>(solverStatusOverride);
   const [solverStatusError, setSolverStatusError] = useState('');
 
   useEffect(() => {
-    if (testRevisionState === 'outdated') setTestResult(undefined);
+    if (testRevisionState === 'outdated') setCompletedTest(undefined);
   }, [testRevisionState]);
 
   useEffect(() => {
@@ -110,6 +117,9 @@ export function Step5ReviewPublish({
   const diagnosis = ((dryRun as Record<string, unknown> | undefined)?.problem_type_diagnosis || draft.advanced.component_spec?.problem_type_diagnosis || draft.advanced.generic_spec?.problem_type_diagnosis || {}) as Record<string, unknown>;
   const inferredProblemType = validation.problemType;
   const isMiqp = inferredProblemType === 'MIQP';
+  const configuredMipGap = draft.advanced.solver_config?.mip_gap;
+  const mipGap = mipGapOverride === undefined && typeof configuredMipGap === 'number' ? configuredMipGap : mipGapOverride ?? null;
+  const trialSolve = dryRun?.solver_check as SolveResult | undefined;
   const scipAvailable = solverStatus?.scip?.available === true;
   const recommendedSolver = !inferredProblemType ? '待问题类型确认' : isMiqp ? (scipAvailable ? 'SCIP' : 'SCIP 不可用或待检测') : inferredProblemType === 'NLP' ? 'Ipopt' : inferredProblemType === 'QP' ? (solverStatus?.highs?.qp_available ? 'HiGHS' : 'QP 接口不可用或待检测') : ['LP', 'MILP'].includes(inferredProblemType) ? 'HiGHS' : '暂不支持';
   const isNlp = inferredProblemType === 'NLP';
@@ -144,9 +154,9 @@ export function Step5ReviewPublish({
   const runTest = async () => {
     setError('');
     try {
-      const result = await onTest();
+      const result = isMiqp && mipGapOverride !== undefined ? await onTest(mipGapOverride) : await onTest();
       if (result === undefined) return;
-      setTestResult(result);
+      setCompletedTest(result);
       message.success('测试运行完成');
     } catch (exc) {
       const text = requestErrorMessage(exc);
@@ -335,7 +345,10 @@ export function Step5ReviewPublish({
         }]}
       />
       <Card title="测试运行" className="section-gap review-test-section" data-section-key="test">
-        <Typography.Paragraph type="secondary">保存当前配置后执行后端测试，检查模型结构与求解结果。求解运行设置用于本次测试及后续模型运行。</Typography.Paragraph>
+        <Typography.Paragraph type="secondary">保存当前配置后执行后端测试，检查模型结构与求解结果。</Typography.Paragraph>
+        {isMiqp && <div className="section-gap-tight">
+          <MiqpGapInput value={mipGap} onChange={setMipGapOverride} disabled={pending} />
+        </div>}
         {onChange && <SolverRunSettings value={draft.advanced.solver_config} disabled={pending} onChange={solver_config => onChange({ ...draft, advanced: { ...draft.advanced, solver_config } })} />}
         <Space className="review-test-actions" wrap>
           <Button data-testid="model-test-run-button" onClick={runTest} disabled={publishBlocked || pending} loading={pending}>测试运行</Button>
@@ -346,8 +359,9 @@ export function Step5ReviewPublish({
           <Descriptions size="small" column={3} items={[
             { key: 'status', label: '模型状态', children: (testResult as ModelAsset).status === 'trial' ? '试运行' : (testResult as ModelAsset).status || '-' },
             { key: 'structure', label: '结构校验', children: statusOf((dryRun as Record<string, unknown> | undefined)?.structure_check) },
-            { key: 'solver', label: '求解器试运行', children: statusOf((dryRun as Record<string, unknown> | undefined)?.solver_check) },
+            { key: 'solver', label: '求解器试运行', children: statusOf(trialSolve) },
           ]} />
+          <QuadraticSolveStatus result={trialSolve} />
           <JsonViewer value={testResult} />
         </Card>
       )}

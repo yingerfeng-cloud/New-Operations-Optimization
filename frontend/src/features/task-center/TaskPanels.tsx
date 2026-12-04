@@ -1,4 +1,4 @@
-import { QuadraticSolveStatus } from '../result-center/ResultPanels';
+import { QuadraticSolveStatus } from '../result-center/QuadraticSolveStatus';
 import { Alert, Button, Card, Descriptions, Empty, Progress, Space, Tabs, Tag, Timeline, Typography } from 'antd';
 import { ResizableTable as Table } from '../../components/ResizableTable';
 import { useEffect, useMemo, useState } from 'react';

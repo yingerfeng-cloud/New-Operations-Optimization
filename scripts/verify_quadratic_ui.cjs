@@ -23,11 +23,12 @@ async function main() {
   await fs.mkdir(output, {recursive: true});
   const screenshot = name => page.screenshot({path: path.join(output, name + ".png")});
   const button = name => page.getByRole("button", {name, exact: typeof name === "string"});
-  async function clickAndRead(control, matches) {
+  async function clickAndRead(control, matches, checkRequest) {
     const pending = page.waitForResponse(r => r.request().method() === "POST" && matches(new URL(r.url()).pathname));
     await control.click();
     const response = await pending;
     assert.ok(response.ok(), (await response.text()).slice(0, 2000));
+    if (checkRequest) checkRequest(response.request().postDataJSON());
     return response.json();
   }
   async function read(route) {
@@ -87,34 +88,134 @@ async function main() {
     await screenshot("01-model");
     await button(/校验发布/).first().click();
     if (miqp) await button("使用 SCIP").click();
-    const trial = await clickAndRead(page.getByTestId("model-test-run-button"), p => p.endsWith("/test-jobs"));
-    const trialResult = await completed(trial.id);
-    await expect(page.getByText("测试运行结果", {exact: true})).toBeVisible({timeout: 30000});
-    await screenshot("02-trial");
+
+    const trial = await runTrial(undefined, "02-trial");
+    const testedHash = (await read("/api/models/" + modelId)).tested_content_hash;
+    const trialZero = miqp ? await runTrial(0, "02-trial-zero") : undefined;
+    if (miqp) assert.equal((await read("/api/models/" + modelId)).tested_content_hash, testedHash);
     const published = await clickAndRead(button("发布模型"), p => p.endsWith("/publish"));
+    assert.equal(published.id, modelId);
     assert.equal(published.status, "published");
     await expect(page).toHaveURL(new RegExp("/models/" + draft.id + "$"));
     await screenshot("03-published");
-    await page.goto("/tasks?create=1&model=" + encodeURIComponent(draft.id));
-    const drawer = page.getByRole("dialog", {name: "创建求解任务"});
-    await drawer.getByRole("button", {name: "下一步"}).click();
-    await drawer.getByRole("button", {name: "下一步"}).click();
-    await expect(drawer.getByText("参数检查通过，可以提交求解")).toBeVisible();
-    const task = await clickAndRead(drawer.getByRole("button", {name: "提交求解并打开详情"}), p => p === "/api/tasks");
-    const formal = await completed(task.id);
-    const detail = page.getByRole("dialog", {name: "任务 " + task.id});
-    await expect(detail.locator(".task-detail-tabs > .ant-tabs-nav .ant-tabs-tab-active")).toContainText("优化结果");
-    await expect(detail.getByText("目标函数值", {exact: true}).first()).toBeVisible();
+
+    const formal = await runFormal(undefined, "04-result");
+    const formalZero = miqp ? await runFormal(0, "04-result-zero") : undefined;
+    let serviceDefault, serviceZero;
     if (miqp) {
-      const label = formal.solver_status === "feasible" ? "有可行解，未证明最优" : "已在求解器容差内证明最优";
-      await expect(detail.getByText(label, {exact: true})).toBeVisible();
-      if (formal.mip_gap > 0) {
-        const displayedGap = formal.metrics.gap;
-        assert.ok(Math.abs(parseFloat(displayedGap) / (100 * formal.mip_gap) - 1) < 0.001);
-        await expect(detail.getByRole("cell", {name: displayedGap, exact: true})).toBeVisible();
+      await page.goto("/model-services");
+      await page.getByRole("button").filter({hasText: modelId}).click();
+      await page.getByRole("tab", {name: "在线调试"}).click();
+      const debug = page.getByRole("tabpanel", {name: "在线调试"});
+      serviceDefault = await runDebug(debug, undefined, "05-service-default");
+      await debug.getByRole("button", {name: "新建测试调用"}).click();
+      serviceZero = await runDebug(debug, 0, "06-service-zero");
+      for (const run of [trial, trialZero]) assert.equal(run.tested_content_hash, published.content_hash);
+      for (const run of [formal, formalZero, serviceDefault, serviceZero]) assert.equal(run.model_content_hash, published.content_hash);
+      assert.equal(new Set([trial, trialZero, formal, formalZero, serviceDefault, serviceZero].map(run => run.id)).size, 6);
+    }
+
+    async function setMipGap(surface, targetGap) {
+      const field = surface.getByRole("spinbutton", {name: "目标相对间隙（mip_gap）"});
+      if (!miqp) {
+        await expect(field).toHaveCount(0);
+        return;
+      }
+      await expect(field).toBeEditable();
+      if (targetGap === undefined) {
+        await expect(field).toHaveAttribute("placeholder", "0.001");
+        await expect(field).toHaveValue("");
+        await field.fill("0.0005");
+        await expect(field).toHaveAttribute("aria-valuenow", "0.0005");
+        await field.clear();
+        await expect(field).toHaveValue("");
+      } else {
+        await field.fill(String(targetGap));
+        await field.blur();
+        await expect(field).toHaveAttribute("aria-valuenow", String(targetGap));
       }
     }
-    await screenshot("04-result");
+
+    async function solveFromPage(control, endpoint, targetGap, gapInSolverConfig) {
+      const task = await clickAndRead(control, route => route === endpoint, payload => {
+        if (endpoint === "/api/tasks") assert.equal(payload.model_id, modelId);
+        const options = gapInSolverConfig ? payload.solver_config ?? {} : payload;
+        assert.equal(Object.hasOwn(options, "mip_gap"), targetGap !== undefined);
+        assert.equal(options.mip_gap, targetGap);
+      });
+      const result = await completed(task.id);
+      const finished = await read("/api/tasks/" + task.id);
+      assert.equal(finished.model_id, modelId);
+      const record = { ...observation(result), model: modelId, model_content_hash: finished.model_content_hash,
+        tested_content_hash: finished.trace?.model_test?.tested_content_hash, endpoint, submitted_mip_gap: targetGap ?? null };
+      if (miqp) {
+        const applied = result.execution_environment.identity.effective_settings["limits/gap"];
+        assert.equal(applied, targetGap ?? 0.001);
+        assert.equal(result.solution_evidence.settings.mip_gap, applied);
+        record.effective_target_gap = applied;
+        if (targetGap === 0) {
+          assert.equal(record.status, "optimal");
+          assert.equal(record.termination, "optimal");
+          assert.equal(record.gap, 0);
+        } else {
+          assert.equal(record.status, "feasible");
+          assert.equal(record.termination, "gaplimit");
+          assert.ok(record.gap > 0 && record.gap <= applied);
+        }
+        assert.ok(Number.isFinite(record.best_bound));
+      }
+      return record;
+    }
+
+    async function checkMiqpSummary(surface, record) {
+      const label = record.status === "feasible" ? "有可行解，未证明最优" : "已在求解器容差内证明最优";
+      const heading = surface.getByText(label, {exact: true});
+      await expect(heading).toBeVisible();
+      await expect(surface.getByText("最优界 " + record.best_bound, {exact: true})).toBeVisible();
+      await expect(surface.getByText("SCIP Gap " + (record.gap * 100).toPrecision(4) + "%", {exact: true})).toBeVisible();
+      await expect(surface.getByText("停止原因 " + record.termination, {exact: true})).toBeVisible();
+      await heading.scrollIntoViewIfNeeded();
+    }
+
+    async function runTrial(targetGap, screenshotName) {
+      await setMipGap(page, targetGap);
+      const run = await solveFromPage(page.getByTestId("model-test-run-button"), `/api/models/${modelId}/test-jobs`, targetGap, true);
+      await expect(page.getByText("测试运行结果", {exact: true})).toBeVisible({timeout: 30000});
+      if (miqp) await checkMiqpSummary(page, run);
+      await screenshot(screenshotName);
+      return run;
+    }
+
+    async function runFormal(targetGap, screenshotName) {
+      await page.goto("/tasks?create=1&model=" + encodeURIComponent(modelId));
+      const drawer = page.getByRole("dialog", {name: "创建求解任务"});
+      await drawer.getByRole("button", {name: "下一步"}).click();
+      await setMipGap(drawer, targetGap);
+      await drawer.getByRole("button", {name: "下一步"}).click();
+      await expect(drawer.getByText("参数检查通过，可以提交求解")).toBeVisible();
+      const run = await solveFromPage(drawer.getByRole("button", {name: "提交求解并打开详情"}), "/api/tasks", targetGap, false);
+      const detail = page.getByRole("dialog", {name: "任务 " + run.id});
+      await expect(detail.locator(".task-detail-tabs > .ant-tabs-nav .ant-tabs-tab-active")).toContainText("优化结果");
+      await expect(detail.getByText("目标函数值", {exact: true}).first()).toBeVisible();
+      if (miqp) {
+        await checkMiqpSummary(detail, run);
+        if (run.gap > 0) {
+          assert.ok(Math.abs(parseFloat(run.displayed_gap) / (100 * run.gap) - 1) < 0.001);
+          await expect(detail.getByRole("cell", {name: run.displayed_gap, exact: true})).toBeVisible();
+        }
+      }
+      await screenshot(screenshotName);
+      return run;
+    }
+
+    async function runDebug(debug, targetGap, screenshotName) {
+      await setMipGap(debug, targetGap);
+      const run = await solveFromPage(debug.getByRole("button", {name: "发起测试调用"}), "/api/tasks", targetGap, true);
+      await expect(debug.getByText(`任务编号：${run.id} · 状态：SUCCESS`, {exact: true})).toBeVisible();
+      await screenshot(screenshotName);
+      return run;
+    }
+
     function observation(r) {
       assert.equal(r.problem_type, miqp ? "MIQP" : "QP");
       assert.equal(r.solver_name, miqp ? "SCIP" : "HiGHS");
@@ -139,8 +240,8 @@ async function main() {
         reformulated: r.equivalent_reformulation,
         commit: r.execution_environment.platform_commit, dirty: r.execution_environment.working_tree_modified};
     }
-    const evidence = {model: draft.id, published_hash: published.content_hash, constraint, objective,
-      trial: observation(trialResult), formal: observation(formal)};
+    const evidence = {model: draft.id, tested_hash: testedHash, published_hash: published.content_hash, constraint, objective,
+      trial, trial_zero: trialZero, formal, formal_zero: formalZero, service_default: serviceDefault, service_zero: serviceZero};
     await fs.writeFile(path.join(output, "ui.json"), JSON.stringify(evidence, null, 2) + "\n");
     console.log(JSON.stringify(evidence));
   } catch (error) {
