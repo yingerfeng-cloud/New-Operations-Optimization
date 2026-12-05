@@ -166,7 +166,7 @@ class RuntimeParameterValidator:
                     continue
                 errors.append({"field": field, "error": "authoritative variable key is not resolvable", "expected": expected_set, "actual": token})
 
-        if generic_spec and not set_keys:
+        if generic_spec and not set_keys and (generic_sets or any(var_dims.values()) or any(param_dims.values())):
             errors.append({"field": "semantic_spec.sets", "error": "missing semantic sets", "expected": ">=1", "actual": 0})
         if generic_spec and not var_keys:
             errors.append({"field": "semantic_spec.variables", "error": "missing semantic variables", "expected": ">=1", "actual": 0})

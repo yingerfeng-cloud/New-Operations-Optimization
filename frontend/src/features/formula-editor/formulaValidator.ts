@@ -47,7 +47,8 @@ export function validateFormula(
     for (const b of vars) {
       const ref = symbolRefPattern(a);
       const ref2 = symbolRefPattern(b);
-      if (new RegExp(`${ref}\\s*[*/]\\s*${ref2}`).test(text)) {
+      const operator = kind === 'objective' ? '/' : '[*/]';
+      if (new RegExp(`${ref}\\s*${operator}\\s*${ref2}`).test(text)) {
         errors.push('变量乘除变量属于非线性表达');
         break;
       }

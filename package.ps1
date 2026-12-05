@@ -26,6 +26,7 @@ $IncludeItems = @(
   "pytest.ini",
   "README.md",
   "requirements.txt",
+  "requirements-scip.txt",
   "server.py",
   "solver_adapter.py",
   "docker-compose.yml"
@@ -37,6 +38,7 @@ $RequiredPackageItems = @(
   ".github/workflows/nightly-stability.yml",
   "frontend/package.json",
   "requirements.txt",
+  "requirements-scip.txt",
   "server.py",
   "frontend/src/main.tsx",
   "OPERATION_MANUAL.md",

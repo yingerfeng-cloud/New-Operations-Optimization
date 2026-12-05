@@ -19,6 +19,7 @@ import { capabilityOrFallback } from '../../features/demo/demoCapabilities';
 import { extractErrorText } from '../../api/client';
 import type { AxiosError } from 'axios';
 import { SolverRunSettings } from '../../components/SolverRunSettings';
+import { MiqpGapInput } from '../../components/MiqpGapInput';
 
 function asRecords(value: unknown): Record<string, unknown>[] {
   return Array.isArray(value) ? value.filter((item): item is Record<string, unknown> => !!item && typeof item === 'object' && !Array.isArray(item)) : [];
@@ -110,8 +111,15 @@ function statusText(value?: unknown) {
   return map[text] || text;
 }
 
+interface DebugSubmission {
+  key: string;
+  payload: Record<string, unknown>;
+  taskId?: string;
+}
+
 export function ModelServicesPage() {
   const [solverSettings, setSolverSettings] = useState<Record<string, unknown>>({});
+  const [debugGap, setDebugGap] = useState<{ modelId: string; value: number | null }>();
   const nav = useNavigate();
   const models = useQuery({ queryKey: ['models'], queryFn: getModels });
   const services = useMemo(() => (models.data || []).filter(model => model.status === 'published'), [models.data]);
@@ -138,6 +146,11 @@ export function ModelServicesPage() {
   const detail = useQuery({ queryKey: ['model-service-detail', selected?.id], queryFn: () => getModelAssetDetail(selected!.id), enabled: !!selected?.id });
   const parameters = useMemo(() => parameterRows(selected, detail.data), [selected, detail.data]);
   const selectedCapability = capabilityOrFallback(selected || {});
+  const isMiqp = selectedCapability.problemType === 'MIQP';
+  const storedDebug = isMiqp && selected ? readSession<DebugSubmission>(`optiforge-service-debug:${selected.id}`) : undefined;
+  const storedGap = objectValue(storedDebug?.payload?.solver_config).mip_gap;
+  const mipGap = storedDebug ? (typeof storedGap === 'number' ? storedGap : null)
+    : debugGap?.modelId === selected?.id ? debugGap?.value ?? null : null;
   const selectedSamplePayload = useMemo(() => samplePayloadFor(selected, detail.data, parameters), [detail.data, parameters, selected]);
   const endpoint = selected ? '/api/tasks' : '';
   const formalCode = String((selected?.semantic_spec || {}).model_code || selected?.template_id || selected?.id || '');
@@ -173,11 +186,14 @@ export function ModelServicesPage() {
         throw new Error(`运行参数 JSON 格式错误：${text}`);
       }
       if (!runtime_parameters || typeof runtime_parameters !== 'object' || Array.isArray(runtime_parameters)) throw new Error('运行参数 JSON 必须是对象');
-      const capability = capabilityOrFallback(selected);
       const storageKey = `optiforge-service-debug:${selected.id}`;
-      const previous = readSession<{ key: string; payload: Record<string, unknown>; taskId?: string }>(storageKey);
+      const previous = readSession<DebugSubmission>(storageKey);
       if (previous?.taskId) return getTask(previous.taskId);
-      const pending = previous || { key: crypto.randomUUID(), payload: { model_id: selected.id, model: selected.id, model_code: selected.template_id || selected.id, solver: 'auto', solver_config: solverSettings, runtime_parameters, parameters: runtime_parameters, async_run: true } };
+      const settings = isMiqp && mipGap !== null ? { ...solverSettings, mip_gap: mipGap } : solverSettings;
+      const pending = previous || { key: crypto.randomUUID(), payload: {
+        model_id: selected.id, model: selected.id, model_code: selected.template_id || selected.id, solver: 'auto',
+        solver_config: settings, runtime_parameters, parameters: runtime_parameters, async_run: true,
+      } };
       writeSession(storageKey, pending);
       const task = await createTask({ ...pending.payload, idempotency_key: pending.key });
       writeSession(storageKey, { ...pending, taskId: task.id });
@@ -271,6 +287,10 @@ export function ModelServicesPage() {
                       <Form.Item label="运行参数 JSON">
                         <Input.TextArea aria-label="运行参数 JSON" rows={8} value={debugPayload} onChange={event => setDebugPayload(event.target.value)} />
                       </Form.Item>
+                      {isMiqp && <Form.Item>
+                        <MiqpGapInput value={mipGap} onChange={value => setDebugGap({ modelId: selected.id, value })}
+                          disabled={Boolean(storedDebug) || Boolean(trackedId) || debugInvoke.isPending} />
+                      </Form.Item>}
                       <SolverRunSettings key={selected.id} value={solverSettings} onChange={setSolverSettings} disabled={trackingActive} />
                       <Space className="service-debug-actions" wrap>
                         <Button type="primary" disabled={trackingActive} loading={debugInvoke.isPending} onClick={() => debugInvoke.mutate()}>{trackedId ? '恢复任务' : '发起测试调用'}</Button>

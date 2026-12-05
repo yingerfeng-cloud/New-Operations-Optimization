@@ -210,6 +210,30 @@ class GenericLinearBuilder:
                 var_map[label] = component
                 business_var_map[component_name] = {"base": name, "keys": [str(key) for key in keys], "label": label}
 
+        def quadratic_expr(node: dict, context: dict) -> Any:
+            if "var" in node:
+                label = var_label(node["var"], resolve(node.get("key", []), context))
+                if label not in var_map:
+                    raise ValueError(f"二次目标引用未知变量 {label}")
+                return var_map[label]
+            if "scalar" in node:
+                return scalar_value(node["scalar"], context)
+            op = node.get("op")
+            if op == "sum":
+                return sum(quadratic_expr(node["arg"], {**context, **local}) for local in iter_context(node["scope"]))
+            if op == "square":
+                return quadratic_expr(node["arg"], context)**2
+            if op == "negate":
+                return -quadratic_expr(node["arg"], context)
+            left, right = quadratic_expr(node["left"], context), quadratic_expr(node["right"], context)
+            if op == "+":
+                return left + right
+            if op == "-":
+                return left - right
+            if op == "*":
+                return left * right
+            raise ValueError(f"不支持的二次目标运算 {op}")
+
         def expr(terms: list[dict[str, Any]], constant: float = 0.0, outer: dict[str, Any] | None = None) -> Any:
             outer = outer or {}
             result: Any = float(constant)
@@ -219,6 +243,9 @@ class GenericLinearBuilder:
                 foreach = list(term.get("aggregate_scope") or term.get("foreach", []))
                 for local in iter_context(foreach) if foreach else [{}]:
                     context = {**outer, **local}
+                    if "quadratic_expression" in term:
+                        result += float(term.get("weight", 1.0)) * quadratic_expr(term["quadratic_expression"], context)
+                        continue
                     key_tokens = list(term.get("key", term.get("indices", [])))
                     keys = resolve(key_tokens, context)
                     label = var_label(str(term["var"]), keys)
@@ -256,6 +283,8 @@ class GenericLinearBuilder:
 
         formula_trace: dict[str, dict[str, Any]] = {}
         for idx, cons in enumerate(constraints):
+            if any("quadratic_expression" in term for term in cons.get("terms", [])):
+                raise ValueError(f"generic_spec.constraints[{idx}] 不支持二次约束")
             scope = list(cons.get("scope") or cons.get("foreach", []))
             foreach = [str(item.get("set")) if isinstance(item, dict) else str(item) for item in scope]
             for count, context in enumerate(iter_context(scope), start=1):

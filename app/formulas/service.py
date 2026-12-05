@@ -159,12 +159,16 @@ class FormulaAnalyzer:
         self._remove_redundant_legacy_scope(tree)
         self._validate_units(tree.body, dict(self.aliases))
         expression_class = self._classify(tree.body)
+        quadratic_objective = self.request.formula_type == "objective" and expression_class in {"quadratic", "bilinear"}
         capability = _capability(expression_class)
+        if quadratic_objective:
+            capability = {"direct_builder": "quadratic objective", "requires": "bound curvature check",
+                          "supported": True, "recommended_transformation": None}
 
         compiled_fragment: dict[str, Any] | None = None
         should_compile = compile_requested and self.request.participation == "solve_active"
         if should_compile and not self._has_errors():
-            if expression_class not in {"constant", "linear"}:
+            if not capability["supported"]:
                 recommendation = capability.get("recommended_transformation")
                 self._diagnostic(
                     "FORMULA_CLASS_NOT_DIRECTLY_COMPILABLE",
@@ -178,7 +182,7 @@ class FormulaAnalyzer:
                 )
             else:
                 try:
-                    compiled_fragment = self._compile(tree.body)
+                    compiled_fragment = self._compile(tree.body, quadratic_objective)
                 except FormulaFailure as exc:
                     self._diagnostic(exc.code, "error", exc.stage, exc.message, node=exc.node, fix_hint=exc.fix_hint)
         elif compile_requested and self.request.participation == "preview_only":
@@ -525,7 +529,7 @@ class FormulaAnalyzer:
             return "quadratic"
         return "linear" if max_degree == 1 else "constant"
 
-    def _compile(self, node: ast.AST) -> dict[str, Any]:
+    def _compile(self, node: ast.AST, quadratic_objective: bool) -> dict[str, Any]:
         boundary = self._boundary_payload()
         if self.request.formula_type == "constraint":
             if not isinstance(node, ast.Compare):
@@ -554,6 +558,11 @@ class FormulaAnalyzer:
                     }
                 )
             return {"ast_version": AST_VERSION, "type": "constraint", "constraints": rows, **boundary}
+        if quadratic_objective:
+            polynomial, size = self._quadratic_fragment(node)
+            return {"ast_version": AST_VERSION, "type": "objective", "direction": self.request.objective_direction,
+                    "terms": [{"quadratic_expression": polynomial, "dsl_formula": self.source, "aggregate_scope": list(self.scope)}],
+                    "expanded_terms": size * _scope_size(self.scope, self.sets), "compile_status": "compile_valid", **boundary}
         expression = self._linear(node, dict(self.aliases))
         if expression.scalars:
             raise FormulaFailure("FORMULA_OBJECTIVE_SCALAR_TERM_UNSUPPORTED", "目标函数包含纯参数或常数项；请显式确认其结果解释语义。", node)
@@ -569,6 +578,38 @@ class FormulaAnalyzer:
             "compile_status": "compile_valid",
             **boundary,
         }
+
+    def _quadratic_fragment(self, node: ast.AST) -> tuple[dict, int]:
+        """Keep products and sums scoped, including independent aliases on the same set."""
+        if isinstance(node, (ast.Name, ast.Subscript, ast.Constant)):
+            leaf = self._linear(node, {})  # Keep index aliases until the builder binds them.
+            if leaf.terms:
+                return self._term_payload(leaf.terms[0]), 1
+            return {"scalar": self._scalar_payload(leaf.scalars[0])}, 1
+        if isinstance(node, ast.UnaryOp):
+            child, size = self._quadratic_fragment(node.operand)
+            return ({"op": "negate", "arg": child} if isinstance(node.op, ast.USub) else child), size
+        if isinstance(node, ast.BinOp):
+            left, size = self._quadratic_fragment(node.left)
+            if isinstance(node.op, ast.Pow):
+                if not isinstance(node.right, ast.Constant) or node.right.value != 2:
+                    raise FormulaFailure("FORMULA_POWER_UNSUPPORTED", "二次目标仅支持平方", node)
+                return {"op": "square", "arg": left}, size * size
+            if isinstance(node.op, ast.Div):
+                # Reuse the linear compiler's denominator and nonzero-contract checks.
+                inverse = self._linear(ast.BinOp(left=ast.Constant(value=1), op=ast.Div(), right=node.right), {})
+                return {"op": "*", "left": left, "right": {"scalar": self._scalar_payload(inverse.scalars[0])}}, size
+            right, other_size = self._quadratic_fragment(node.right)
+            op = ARITHMETIC_NAMES[type(node.op)]
+            return {"op": op, "left": left, "right": right}, size * other_size if op == "*" else size + other_size
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "sum":
+            gen = node.args[0]
+            if not isinstance(gen, ast.GeneratorExp) or any(c.ifs for c in gen.generators):
+                raise FormulaFailure("FORMULA_AGGREGATE_INVALID", "二次目标聚合必须使用无条件 sum 生成式", node)
+            scope = [{"alias": c.target.id, "set": c.iter.id} for c in gen.generators]
+            child, size = self._quadratic_fragment(gen.elt)
+            return {"op": "sum", "scope": scope, "arg": child}, size * _scope_size(scope, self.sets)
+        raise FormulaFailure("FORMULA_NODE_UNSUPPORTED", "二次目标包含不能编译的节点", node)
 
     def _boundary_payload(self) -> dict[str, Any]:
         records = _dedupe_dicts(self.boundary_records)
@@ -769,6 +810,8 @@ class FormulaAnalyzer:
         elif fragment:
             for term in fragment.get("terms") or []:
                 term_count += _scope_size(term.get("aggregate_scope") or [], self.sets)
+        if fragment and "expanded_terms" in fragment:
+            term_count = fragment["expanded_terms"]
         return {"constraint_count": constraint_count, "term_count": term_count, "exact": all(bool(meta.get("values")) for meta in self.sets.values())}
 
     def _expansion_preview(self, fragment: dict[str, Any]) -> list[dict[str, Any]]:
@@ -1045,7 +1088,7 @@ def _capability(expression_class: str) -> dict[str, Any]:
     elif expression_class == "piecewise_linear":
         recommendation = {"type": "pwl_component"}
     elif expression_class in {"quadratic", "general_nonlinear"}:
-        recommendation = {"type": "explicit_pwl_reformulation" if expression_class == "quadratic" else "nlp_solver", "message": "原生 QP/MIQP 未开放；PWL 转换不是原问题的原生求解。" if expression_class == "quadratic" else "连续 NLP 需要可用的 Ipopt。"}
+        recommendation = {"type": "explicit_pwl_reformulation" if expression_class == "quadratic" else "nlp_solver", "message": "二次约束需要非线性求解路径。" if expression_class == "quadratic" else "连续 NLP 需要可用的 Ipopt。"}
     return {"direct_builder": "LP Builder" if direct else None, "requires": recommendation, "supported": direct, "recommended_transformation": recommendation}
 
 

@@ -1,0 +1,67 @@
+[
+  {
+    "case": "economic_dispatch",
+    "threads": null,
+    "task": "OPT-C16EE9F124",
+    "task_status": "SUCCESS",
+    "type": "LP",
+    "solver": "HiGHS",
+    "termination": "optimal",
+    "objective": 160300.0,
+    "residual": 0.0,
+    "commit": "5f49ed20071adfefaa532b38fd24fedaf14273fb",
+    "error": null
+  },
+  {
+    "case": "economic_dispatch",
+    "threads": 1,
+    "task": "OPT-937C202FE2",
+    "task_status": "SUCCESS",
+    "type": "LP",
+    "solver": "HiGHS",
+    "termination": "optimal",
+    "objective": 160300.0,
+    "residual": 0.0,
+    "commit": "5f49ed20071adfefaa532b38fd24fedaf14273fb",
+    "error": null
+  },
+  {
+    "case": "economic_dispatch",
+    "threads": 2,
+    "task": "OPT-DF3646472B",
+    "task_status": "SUCCESS",
+    "type": "LP",
+    "solver": "HiGHS",
+    "termination": "optimal",
+    "objective": 160300.0,
+    "residual": 0.0,
+    "commit": "5f49ed20071adfefaa532b38fd24fedaf14273fb",
+    "error": null
+  },
+  {
+    "case": "economic_dispatch",
+    "threads": null,
+    "task": "OPT-EE74194976",
+    "task_status": "SUCCESS",
+    "type": "LP",
+    "solver": "HiGHS",
+    "termination": "optimal",
+    "objective": 160300.0,
+    "residual": 0.0,
+    "commit": "5f49ed20071adfefaa532b38fd24fedaf14273fb",
+    "error": null
+  },
+  {
+    "case": "unit_commitment_day_ahead",
+    "threads": null,
+    "task": "OPT-AE8A34E3A4",
+    "task_status": "SUCCESS",
+    "type": "MILP",
+    "solver": "HiGHS",
+    "termination": "optimal",
+    "objective": 161100.0,
+    "residual": 0.0,
+    "commit": "5f49ed20071adfefaa532b38fd24fedaf14273fb",
+    "error": null
+  }
+]

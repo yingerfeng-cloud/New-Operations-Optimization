@@ -17,6 +17,7 @@ import {
   ResultMetricsPanel,
   ResultNlpPanel,
 } from '../../features/result-center/ResultPanels';
+import { QuadraticSolveStatus } from '../../features/result-center/QuadraticSolveStatus';
 import { MarketReconciliation } from '../../features/result-center/MarketReconciliation';
 import { TaskReportActions, ReportArchive } from '../../features/result-center/TaskReportActions';
 import { buildResultLabelMap } from '../../features/result-center/resultLabels';
@@ -114,6 +115,7 @@ export function ResultCenterPage() {
           {axis.mode === 'dated' ? `业务日期 ${axis.delivery_date}（${axis.timezone}）` : '相对时段'} · {String(axis.horizon)} 点 · 每点 {String(axis.interval_minutes)} 分钟
           {axis.mode === 'dated' && <> · 从 {String(axis.start)} 至 {String(axis.end)}，左闭右开</>}
         </p>}
+        <QuadraticSolveStatus result={detail.data} />
         <ResultKpiStrip result={detail.data} labelMap={labelMap} />
         <Tabs className="section-gap" items={resultViews.map(view => ({ key: view.key, label: view.label, children: <div className="panel"><ResultView view={view} result={detail.data} labelMap={labelMap} /></div> }))} />
         </QueryState>

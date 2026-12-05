@@ -1,0 +1,172 @@
+{
+  "platform": "macOS-26.6.2-arm64-arm-64bit",
+  "python": "3.12.14",
+  "packages": {
+    "pyomo": "6.10.1",
+    "highspy": "1.15.1",
+    "pyscipopt": "6.3.0"
+  },
+  "scip": "10.0.2",
+  "seconds_limit": 10,
+  "threads": 1,
+  "requested_gap": 0,
+  "pwl_segments_per_unit": 4,
+  "data": {
+    "unit": [
+      "A",
+      "B"
+    ],
+    "time": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "delta_t": 1,
+    "load_forecast": [
+      42,
+      64,
+      78,
+      54
+    ],
+    "renewable_forecast": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "reserve_ratio": 0.15,
+    "unit_min_output": {
+      "A": 10,
+      "B": 6
+    },
+    "unit_max_output": {
+      "A": 60,
+      "B": 55
+    },
+    "fuel_cost": {
+      "A": 8,
+      "B": 5
+    },
+    "startup_cost": {
+      "A": 50,
+      "B": 35
+    },
+    "initial_unit_status": {
+      "A": 1,
+      "B": 0
+    },
+    "initial_unit_output": {
+      "A": 28,
+      "B": 0
+    },
+    "ramp_up_limit": {
+      "A": 40,
+      "B": 32
+    },
+    "ramp_down_limit": {
+      "A": 40,
+      "B": 32
+    }
+  },
+  "quadratic_fuel_coefficients": {
+    "A": 0.09,
+    "B": 0.21
+  },
+  "runs": [
+    {
+      "type": "MILP",
+      "solver": "HiGHS",
+      "termination": "optimal",
+      "status": "optimal",
+      "reported_objective": 2660.584375,
+      "bound": null,
+      "reported_gap": 0.0,
+      "adapter_seconds": 0.0166,
+      "wall_seconds": 0.022290291963145137,
+      "original_cost": 2641.28875,
+      "unit_output": {
+        "unit_output[A,0]": 28.25,
+        "unit_output[A,1]": 36.5,
+        "unit_output[A,2]": 50.5,
+        "unit_output[A,3]": 30.0,
+        "unit_output[B,0]": 13.75,
+        "unit_output[B,1]": 27.5,
+        "unit_output[B,2]": 27.5,
+        "unit_output[B,3]": 24.0
+      },
+      "unit_on": {
+        "unit_on[A,0]": 1.0,
+        "unit_on[A,1]": 1.0,
+        "unit_on[A,2]": 1.0,
+        "unit_on[A,3]": 1.0,
+        "unit_on[B,0]": 1.0,
+        "unit_on[B,1]": 1.0,
+        "unit_on[B,2]": 1.0,
+        "unit_on[B,3]": 1.0
+      },
+      "startup": {
+        "unit_startup[A,0]": 0.0,
+        "unit_startup[A,1]": 0.0,
+        "unit_startup[A,2]": 0.0,
+        "unit_startup[A,3]": 0.0,
+        "unit_startup[B,0]": 1.0,
+        "unit_startup[B,1]": 0.0,
+        "unit_startup[B,2]": 0.0,
+        "unit_startup[B,3]": 0.0
+      },
+      "residuals": {
+        "max_violation": 0.0,
+        "max_bound_violation": 0.0,
+        "max_integrality_violation": 0.0
+      }
+    },
+    {
+      "type": "MIQP",
+      "solver": "SCIP",
+      "termination": "optimal",
+      "status": "optimal",
+      "reported_objective": 2630.9799999437587,
+      "bound": 2630.979999942877,
+      "reported_gap": 0.0,
+      "adapter_seconds": 0.016925500007346272,
+      "wall_seconds": 0.02586162486113608,
+      "original_cost": 2630.9799999437587,
+      "unit_output": {
+        "unit_output[A,0]": 24.4,
+        "unit_output[A,1]": 39.8,
+        "unit_output[A,2]": 49.6,
+        "unit_output[A,3]": 32.8,
+        "unit_output[B,0]": 17.6,
+        "unit_output[B,1]": 24.2,
+        "unit_output[B,2]": 28.4,
+        "unit_output[B,3]": 21.2
+      },
+      "unit_on": {
+        "unit_on[A,0]": 1.0,
+        "unit_on[A,1]": 1.0,
+        "unit_on[A,2]": 1.0,
+        "unit_on[A,3]": 1.0,
+        "unit_on[B,0]": 1.0,
+        "unit_on[B,1]": 1.0,
+        "unit_on[B,2]": 1.0,
+        "unit_on[B,3]": 1.0
+      },
+      "startup": {
+        "unit_startup[A,0]": 0.0,
+        "unit_startup[A,1]": 0.0,
+        "unit_startup[A,2]": 0.0,
+        "unit_startup[A,3]": 0.0,
+        "unit_startup[B,0]": 1.0,
+        "unit_startup[B,1]": 0.0,
+        "unit_startup[B,2]": 0.0,
+        "unit_startup[B,3]": 0.0
+      },
+      "residuals": {
+        "max_violation": 1.0408029993413948e-09,
+        "max_bound_violation": 0.0,
+        "max_integrality_violation": 0.0
+      }
+    }
+  ]
+}

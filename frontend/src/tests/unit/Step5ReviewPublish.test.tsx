@@ -68,6 +68,36 @@ test('runs test callback and renders dry-run result summary', async () => {
   expect(screen.getAllByText('通过').length).toBeGreaterThan(0);
 });
 
+test('shows MIQP trial optimality and leaves unavailable bounds and gaps empty', async () => {
+  const draft = validDraft();
+  const onTest = vi.fn().mockResolvedValue({
+    id: 'MODEL-MIQP',
+    status: 'trial',
+    dry_run_result: {
+      structure_check: { status: 'passed' },
+      solver_check: {
+        status: 'passed',
+        problem_type: 'MIQP',
+        solver_status: 'feasible',
+        objective_value: 0.05,
+        best_bound: null,
+        mip_gap: null,
+        termination_condition: 'timelimit',
+      },
+    },
+  });
+  render(<Step5ReviewPublish draft={draft} validation={{ ...validateModelDraft(draft), problemType: 'MIQP' }}
+    solverStatus={{ highs: { available: true }, scip: { available: true }, ipopt: { available: false } }}
+    onTest={onTest} />);
+
+  fireEvent.click(screen.getByRole('button', { name: '测试运行' }));
+
+  expect(await screen.findByText('有可行解，未证明最优')).toBeVisible();
+  expect(screen.getByText('最优界 —')).toBeVisible();
+  expect(screen.getByText('SCIP Gap —')).toBeVisible();
+  expect(screen.getByText('停止原因 timelimit')).toBeVisible();
+});
+
 test('renders 2D PWL MILP risk diagnostics', () => {
   const draft = validDraft();
   draft.basic_info.builder_mode = 'component_based';

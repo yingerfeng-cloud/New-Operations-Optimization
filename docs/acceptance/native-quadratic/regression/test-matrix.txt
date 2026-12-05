@@ -1,0 +1,6 @@
+TEST_MATRIX_OK
+- complete frontend unit suite: 96 files
+- classified E2E inventory: 23 mock / 6 controlled real / 9 dedicated live specs
+- complete backend pytest inventory: 132 files
+- visual evidence: 36 screenshots + README
+- covered gates: runtime workspace, model interaction, persistence, horizon, hydro, PWL, Mock/Real E2E, CI, packaging

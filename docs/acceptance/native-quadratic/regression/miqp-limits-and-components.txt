@@ -1,0 +1,21 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.12.14, pytest-8.4.2, pluggy-1.6.0 -- /Users/joiefu/Project/OPTIFORGE/.venv-mac/bin/python
+rootdir: /Users/joiefu/Project/OPTIFORGE/artifacts/worktrees/qp-miqp
+configfile: pytest.ini
+plugins: xdist-3.8.0, anyio-4.14.2
+collecting ... collected 6 items
+
+tests/test_native_miqp.py::test_optional_scip_status_matches_route PASSED [ 16%]
+tests/test_native_miqp.py::test_cross_terms_and_negative_objective_are_preserved[minimize-1] PASSED [ 33%]
+tests/test_native_miqp.py::test_cross_terms_and_negative_objective_are_preserved[maximize--1] PASSED [ 50%]
+tests/test_native_miqp.py::test_actual_scip_time_limit_through_job_and_result[False] PASSED [ 66%]
+tests/test_native_miqp.py::test_actual_scip_time_limit_through_job_and_result[True] PASSED [ 83%]
+tests/test_native_miqp.py::test_component_builder_passes_quadratic_formula_and_integer_domain_to_scip PASSED [100%]
+
+=============================== warnings summary ===============================
+../../../.venv-mac/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /Users/joiefu/Project/OPTIFORGE/.venv-mac/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+========================= 6 passed, 1 warning in 6.31s =========================

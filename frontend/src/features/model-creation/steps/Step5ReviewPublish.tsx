@@ -2,6 +2,9 @@ import { Alert, Button, Card, Checkbox, Collapse, Descriptions, Space, Tag, Typo
 import { ResizableTable as Table } from '../../../components/ResizableTable';
 import { useEffect, useState } from 'react';
 import type { ModelAsset } from '../../../types/model';
+import type { SolveResult } from '../../../types/result';
+import { MiqpGapInput } from '../../../components/MiqpGapInput';
+import { QuadraticSolveStatus } from '../../result-center/QuadraticSolveStatus';
 import type { ModelDraft } from '../stores/modelCreationStore';
 import type { DraftValidation } from '../utils/validateModelDraft';
 import { requestErrorMessage } from '../../../api/client';
@@ -61,6 +64,7 @@ export function Step5ReviewPublish({
   draft,
   validation,
   onTest,
+  savedTestResult,
   pending,
   testRevisionState = 'untested',
   onFixStep,
@@ -69,7 +73,8 @@ export function Step5ReviewPublish({
 }: {
   draft: ModelDraft;
   validation: DraftValidation;
-  onTest: () => Promise<ModelAsset | unknown> | void;
+  onTest: (mipGap?: number | null) => Promise<ModelAsset | unknown> | void;
+  savedTestResult?: ModelAsset;
   pending?: boolean;
   testRevisionState?: 'untested' | 'current' | 'outdated';
   onFixStep?: (step: number) => void;
@@ -78,14 +83,16 @@ export function Step5ReviewPublish({
 }) {
   draft = activeDraftForBuilderMode(draft);
   draft = { ...draft, components: draft.components.filter(component => component.enabled !== false) };
-  const [testResult, setTestResult] = useState<unknown>();
+  const [completedTest, setCompletedTest] = useState<unknown>();
+  const testResult = completedTest ?? savedTestResult;
+  const [mipGapOverride, setMipGapOverride] = useState<number | null>();
   const [error, setError] = useState('');
   const [nlpRiskAcknowledged, setNlpRiskAcknowledged] = useState(false);
   const [solverStatus, setSolverStatus] = useState<SolverStatusResponse | undefined>(solverStatusOverride);
   const [solverStatusError, setSolverStatusError] = useState('');
 
   useEffect(() => {
-    if (testRevisionState === 'outdated') setTestResult(undefined);
+    if (testRevisionState === 'outdated') setCompletedTest(undefined);
   }, [testRevisionState]);
 
   useEffect(() => {
@@ -109,7 +116,12 @@ export function Step5ReviewPublish({
   const dryRun = (testResult as ModelAsset | undefined)?.dry_run_result;
   const diagnosis = ((dryRun as Record<string, unknown> | undefined)?.problem_type_diagnosis || draft.advanced.component_spec?.problem_type_diagnosis || draft.advanced.generic_spec?.problem_type_diagnosis || {}) as Record<string, unknown>;
   const inferredProblemType = validation.problemType;
-  const recommendedSolver = !inferredProblemType ? '待问题类型确认' : inferredProblemType === 'NLP' ? 'Ipopt' : ['LP', 'MILP'].includes(inferredProblemType) ? 'HiGHS' : '暂不支持';
+  const isMiqp = inferredProblemType === 'MIQP';
+  const configuredMipGap = draft.advanced.solver_config?.mip_gap;
+  const mipGap = mipGapOverride === undefined && typeof configuredMipGap === 'number' ? configuredMipGap : mipGapOverride ?? null;
+  const trialSolve = dryRun?.solver_check as SolveResult | undefined;
+  const scipAvailable = solverStatus?.scip?.available === true;
+  const recommendedSolver = !inferredProblemType ? '待问题类型确认' : isMiqp ? (scipAvailable ? 'SCIP' : 'SCIP 不可用或待检测') : inferredProblemType === 'NLP' ? 'Ipopt' : inferredProblemType === 'QP' ? (solverStatus?.highs?.qp_available ? 'HiGHS' : 'QP 接口不可用或待检测') : ['LP', 'MILP'].includes(inferredProblemType) ? 'HiGHS' : '暂不支持';
   const isNlp = inferredProblemType === 'NLP';
   const supportsNativeNlp = isNlp && draft.basic_info.solver.toLowerCase() === 'ipopt';
   const isMinlpReserved = inferredProblemType === 'MINLP_RESERVED';
@@ -126,8 +138,8 @@ export function Step5ReviewPublish({
   const hasBlockingPwl2dScale = pwl2dRows.some(row => Number(row.expanded_size) > 4000);
   const hasBlockingNonlinear = nonlinearReport.blocking_items.some(item => !supportsNativeNlp || item.source?.startsWith('components['));
   const blockingReasons = Object.values(validation.sections).flatMap(section => section.errors || []);
-  const publishBlocked = !validation.valid || hasBlockingPwl2dScale || isMinlpReserved || nlpStatusPending || nlpBlockedByIpopt || (nlpRequiresRiskAck && !nlpRiskAcknowledged);
-  const publishBlockReason = isMinlpReserved
+  const publishBlocked = (isMiqp && !scipAvailable) || (inferredProblemType === 'QP' && !solverStatus?.highs?.qp_available) || !validation.valid || hasBlockingPwl2dScale || isMinlpReserved || nlpStatusPending || nlpBlockedByIpopt || (nlpRequiresRiskAck && !nlpRiskAcknowledged);
+  const publishBlockReason = isMiqp && !scipAvailable ? (solverStatus?.scip?.message || '正在检测 SCIP / PySCIPOpt') : isMinlpReserved
     ? '当前模型被识别为 MINLP，平台当前未开放生产级 MINLP 求解。请改用 McCormick、1D/2D PWL 等线性化策略。'
     : nlpStatusPending
       ? '正在检测 Ipopt 状态'
@@ -142,9 +154,9 @@ export function Step5ReviewPublish({
   const runTest = async () => {
     setError('');
     try {
-      const result = await onTest();
+      const result = isMiqp && mipGapOverride !== undefined ? await onTest(mipGapOverride) : await onTest();
       if (result === undefined) return;
-      setTestResult(result);
+      setCompletedTest(result);
       message.success('测试运行完成');
     } catch (exc) {
       const text = requestErrorMessage(exc);
@@ -203,11 +215,16 @@ export function Step5ReviewPublish({
       </Card>
       <Card title="模型求解路径" className="section-gap" data-section-key="compatibility">
         <Descriptions size="small" column={2} items={[
-          { key: 'path', label: '当前路径', children: !inferredProblemType ? '待数学展开确认' : isMinlpReserved ? 'MINLP（暂不支持）' : isNlp ? '原生 NLP 模型' : ['QP', 'MIQP'].includes(inferredProblemType) ? `${inferredProblemType}（暂不支持）` : hasLinearizedNonlinear ? 'PWL / McCormick 线性化模型' : '线性 / 混合整数线性模型' },
+          { key: 'path', label: '当前路径', children: !inferredProblemType ? '待数学展开确认' : isMinlpReserved ? 'MINLP（暂不支持）' : isNlp ? '原生 NLP 模型' : inferredProblemType === 'QP' ? '原生连续凸 QP · Pyomo highs' : isMiqp ? '凸 MIQP · SCIP' : hasLinearizedNonlinear ? 'PWL / McCormick 线性化模型' : '线性 / 混合整数线性模型' },
           { key: 'solver', label: '配置求解器', children: inferredProblemType ? draft.basic_info.solver || '待配置' : '待问题类型确认' },
-          { key: 'description', label: '说明', span: 2, children: !inferredProblemType ? '请先完成模型语义、数学展开和公式检查，再确认求解路径。' : isMinlpReserved ? '当前模型包含整数变量和非线性表达式，平台当前未开放生产级 MINLP 求解。建议改用一维或二维 PWL 或 McCormick 线性化。' : isNlp ? '当前问题类型：NLP；求解方式：原生非线性求解；风险：可能为局部最优，依赖初值、变量上下界和模型尺度。' : ['QP', 'MIQP'].includes(inferredProblemType) ? '当前平台尚未开放原生二次规划求解，请选择受支持的线性化策略。' : hasLinearizedNonlinear ? '当前模型包含非线性物理关系，但已通过一维 PWL、二维 PWL 或 McCormick 转换为 LP/MILP。' : `当前问题类型：${inferredProblemType}，推荐使用 HiGHS。` },
+          { key: 'description', label: '说明', span: 2, children: !inferredProblemType ? '请先完成模型语义、数学展开和公式检查，再确认求解路径。' : isMinlpReserved ? '当前模型包含整数变量和非线性表达式，平台当前未开放生产级 MINLP 求解。建议改用一维或二维 PWL 或 McCormick 线性化。' : isNlp ? '当前问题类型：NLP；求解方式：原生非线性求解；风险：可能为局部最优，依赖初值、变量上下界和模型尺度。' : inferredProblemType === 'QP' ? '原生连续凸 QP · Pyomo highs' : isMiqp ? '保留整数变量和线性约束，SCIP 等价改写目标，结果按原二次式复算。' : hasLinearizedNonlinear ? '当前模型包含非线性物理关系，但已通过一维 PWL、二维 PWL 或 McCormick 转换为 LP/MILP。' : `当前问题类型：${inferredProblemType}，推荐使用 HiGHS。` },
         ]} />
       </Card>
+      {isMiqp && <Alert className="section-gap" showIcon type={scipAvailable ? 'info' : 'warning'}
+        title={scipAvailable ? '整数二次求解器 SCIP 可用' : '整数二次求解器暂不可用'}
+        description={scipAvailable ? undefined : solverStatus?.scip?.message || '正在检测 PySCIPOpt'}
+        action={scipAvailable && onChange && draft.basic_info.solver.toLowerCase() !== 'scip' &&
+          <Button onClick={() => onChange({ ...draft, basic_info: { ...draft.basic_info, solver: 'SCIP' } })}>使用 SCIP</Button>} />}
       {isNlp && ipoptAvailable && (
         <Alert
           className="section-gap model-interactive-alert"
@@ -302,7 +319,7 @@ export function Step5ReviewPublish({
               { title: '类型', dataIndex: 'nonlinear_type', render: modelNonlinearTypeLabel },
               { title: '变量', render: (_, row) => row.involved_variables.join(', ') || '-' },
               { title: '是否已转换', render: (_, row) => row.converted ? <Tag color="green">已转换</Tag> : <Tag color={row.blocking ? 'red' : 'orange'}>未转换</Tag> },
-              { title: '求解器支持', render: (_, row) => row.supported_by_current_solver || supportsNativeNlp && ['bilinear', 'division', 'quadratic', 'high_order_power', 'general_nonlinear_function'].includes(row.nonlinear_type) ? <Tag color="green">支持</Tag> : <Tag color="red">不支持</Tag> },
+              { title: '求解器支持', render: (_, row) => row.quadratic_objective && (isMiqp || inferredProblemType === 'QP') ? <Tag color="blue">按绑定参数校验曲率</Tag> : row.supported_by_current_solver || supportsNativeNlp && ['bilinear', 'division', 'quadratic', 'high_order_power', 'general_nonlinear_function'].includes(row.nonlinear_type) ? <Tag color="green">支持</Tag> : <Tag color="red">不支持</Tag> },
               { title: '推荐策略', render: (_, row) => row.recommended_strategy.map(item => <Tag key={item}>{modelSolveStrategyLabel(item)}</Tag>) },
               { title: '提示', dataIndex: 'message' },
             ]}
@@ -328,7 +345,10 @@ export function Step5ReviewPublish({
         }]}
       />
       <Card title="测试运行" className="section-gap review-test-section" data-section-key="test">
-        <Typography.Paragraph type="secondary">保存当前配置后执行后端测试，检查模型结构与求解结果。求解运行设置用于本次测试及后续模型运行。</Typography.Paragraph>
+        <Typography.Paragraph type="secondary">保存当前配置后执行后端测试，检查模型结构与求解结果。</Typography.Paragraph>
+        {isMiqp && <div className="section-gap-tight">
+          <MiqpGapInput value={mipGap} onChange={setMipGapOverride} disabled={pending} />
+        </div>}
         {onChange && <SolverRunSettings value={draft.advanced.solver_config} disabled={pending} onChange={solver_config => onChange({ ...draft, advanced: { ...draft.advanced, solver_config } })} />}
         <Space className="review-test-actions" wrap>
           <Button data-testid="model-test-run-button" onClick={runTest} disabled={publishBlocked || pending} loading={pending}>测试运行</Button>
@@ -339,8 +359,9 @@ export function Step5ReviewPublish({
           <Descriptions size="small" column={3} items={[
             { key: 'status', label: '模型状态', children: (testResult as ModelAsset).status === 'trial' ? '试运行' : (testResult as ModelAsset).status || '-' },
             { key: 'structure', label: '结构校验', children: statusOf((dryRun as Record<string, unknown> | undefined)?.structure_check) },
-            { key: 'solver', label: '求解器试运行', children: statusOf((dryRun as Record<string, unknown> | undefined)?.solver_check) },
+            { key: 'solver', label: '求解器试运行', children: statusOf(trialSolve) },
           ]} />
+          <QuadraticSolveStatus result={trialSolve} />
           <JsonViewer value={testResult} />
         </Card>
       )}

@@ -1,0 +1,14 @@
+{
+  "platform": "macOS-26.6.2-arm64-arm-64bit",
+  "python": "3.12.14",
+  "pyomo": "6.10.0",
+  "highspy": "1.8.0",
+  "interface": "pyomo.highs",
+  "status": "optimal",
+  "unrounded_variables": {
+    "x": 2.999999750000031,
+    "y": 1.000000099999982
+  },
+  "objective": 3.2499992543946436e-14,
+  "max_constraint_violation": 0
+}

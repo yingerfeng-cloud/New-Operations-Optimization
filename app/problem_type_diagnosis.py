@@ -16,10 +16,10 @@ from app.services.nonlinear_analyzer import analyze_component_spec, analyze_draf
 
 INTEGER_DOMAINS = {"BINARY", "BOOL", "BOOLEAN", "INTEGER", "INTEGERS", "INT", "NONNEGATIVEINTEGERS"}
 SOLVER_CAPABILITIES = {
-    "highs": ["LP", "MILP"],
+    "highs": ["LP", "MILP", "QP"],
     "appsi_highs": ["LP", "MILP"],
     "ipopt": ["NLP"],
-    "scip": [],
+    "scip": ["MIQP"],
     "scip/bonmin": [],
     "bonmin": [],
 }
@@ -27,8 +27,8 @@ SOLVER_CAPABILITIES = {
 RECOMMENDED_SOLVERS = {
     "LP": "HiGHS",
     "MILP": "HiGHS",
-    "QP": None,
-    "MIQP": None,
+    "QP": "HiGHS",
+    "MIQP": "SCIP",
     "NLP": "Ipopt",
     "MINLP_RESERVED": None,
 }
@@ -52,6 +52,8 @@ def infer_problem_type_from_generic_spec(generic_spec: dict[str, Any], *, solver
     def compiled_row(row: dict[str, Any]) -> dict[str, Any]:
         # Structured terms are the executable linear form. Source/display
         # formulas may be placeholders from a legacy draft migration.
+        if "quadratic_expression" in row:
+            return {"expression_class": "quadratic", **participation_fields(row)}
         if "terms" in row or "var" in row:
             return {"expression_class": "linear", **participation_fields(row)}
         return row
@@ -215,12 +217,27 @@ def infer_problem_type(
             ],
         ]
     )
+    recommended = RECOMMENDED_SOLVERS.get(inferred)
+    if inferred == "QP":
+        from app.solvers.highs_adapter import highs_qp_available
+
+        if not highs_qp_available():
+            recommended = None
+            supported = False
+            diagnostic_errors.append({"field": "solver.highs", "error": "Pyomo highs QP 不可用，请安装已验证的求解依赖"})
+    if inferred == "MIQP":
+        from app.solvers.scip_adapter import scip_version, SCIP_INSTALL_HINT
+
+        if scip_version() is None:
+            recommended = None
+            supported = False
+            diagnostic_errors.append({"field": "solver.scip", "error": SCIP_INSTALL_HINT})
     warnings = _risk_lines(inferred, requested, solver_name, supported)
     function_usage = _function_asset_usage(components or [])
     result = {
         "inferred_problem_type": inferred,
         "recommended_problem_type": inferred,
-        "recommended_solver": RECOMMENDED_SOLVERS.get(inferred, "HiGHS"),
+        "recommended_solver": recommended,
         "requested_problem_type": requested,
         "effective_problem_type": requested,
         "expression_class": expression_class,
@@ -636,5 +653,5 @@ def _risk_lines(inferred: str, requested: str, solver_name: str | None, supporte
     elif inferred != requested:
         warnings.append(f"手动指定 {requested} 与系统诊断 {inferred} 不一致，发布前会强校验。")
     if not supported:
-        warnings.append(f"平台当前未开放原生 {requested} 求解；类型识别不代表求解支持。" if requested in {"QP", "MIQP"} else f"平台求解适配器 {solver_name or 'HiGHS'} 不支持 {requested}。")
+        warnings.append(f"当前求解环境或所选求解器不支持 {inferred}。")
     return warnings

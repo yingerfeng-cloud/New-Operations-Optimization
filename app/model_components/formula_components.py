@@ -101,7 +101,7 @@ def validate_component_definition(component: dict[str, Any], *, dependency_catal
                     )
             if section == "objective_terms" and not _has_relation(expression):
                 expression = f"{expression} == 0"
-            errors.extend(validate_formula_expression(expression, symbols, f"{section}[{index}].expression"))
+            errors.extend(validate_formula_expression(expression, symbols, f"{section}[{index}].expression", objective=section == "objective_terms"))
 
     errors.extend(_validate_piecewise_component(component))
     if not errors and not _component_uses_only_programmatic_constraints(component):
@@ -144,7 +144,7 @@ def validate_component_compiles(component: dict[str, Any]) -> list[dict[str, Any
         return [_error("formula_compile", f"公式可校验但无法编译为 Pyomo 约束：{exc}", "请检查索引别名、边界策略、变量维度和参数维度。")]
 
 
-def validate_formula_expression(expression: str, symbols: dict[str, set[str]], field: str = "expression") -> list[dict[str, Any]]:
+def validate_formula_expression(expression: str, symbols: dict[str, set[str]], field: str = "expression", *, objective: bool = False) -> list[dict[str, Any]]:
     errors: list[dict[str, Any]] = []
     try:
         tree = ast.parse(expression, mode="eval")
@@ -172,7 +172,8 @@ def validate_formula_expression(expression: str, symbols: dict[str, set[str]], f
                 errors.append(_error(field, f"变量或参数 {base} 不存在", "请先在变量或参数定义中新增该编码，或修改公式引用。"))
     if _contains_unsafe_text(expression):
         errors.append(_error(field, "公式包含不安全关键字", "不允许 import、eval、exec、open、文件、网络或系统调用。"))
-    if _contains_nonlinear_product(tree, symbols["variables"]):
+    from app.problem_type_diagnosis import _degree
+    if _contains_nonlinear_product(tree, symbols["variables"]) and not (objective and _degree(tree.body, symbols["variables"]) == 2):
         errors.append(_error(field, "当前阶段仅支持线性公式，检测到变量与变量相乘", "请改写为线性约束或使用 Big-M 线性化。"))
     _refresh_formula_function_suggestions(errors)
     return errors

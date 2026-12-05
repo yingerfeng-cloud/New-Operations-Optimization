@@ -903,7 +903,8 @@ class ModelService:
         params = test_case.get("parameters") if "parameters" in test_case or "solver_config" in test_case else test_case
         if not isinstance(params, dict) or not params:
             params = self._default_test_parameters(model)
-        if not isinstance(params, dict) or not params:
+        parameter_free = model.build_mode == "generic_linear" and not model.semantic_spec.get("parameters") and not (model.generic_spec or {}).get("parameters")
+        if not isinstance(params, dict) or (not params and not parameter_free):
             raise HTTPException(status_code=422, detail={"message": "test_case.parameters is required", "errors": [{"field": "test_case.parameters", "error": "missing"}]})
         from app.schemas.solve import SolveRequest
         from app.services.job_service import job_service
@@ -970,7 +971,9 @@ class ModelService:
             "model_problem_type": task.result.get("problem_type") or model.model_problem_type,
             "dry_run_result": {"structure_check": {"status": "passed", "errors": []}, "solver_check": {
                 "status": "passed", "warnings": [], "objective_value": task.objective_value,
-                "problem_type": task.result.get("problem_type"), "solver_status": task.result.get("termination_condition"),
+                "problem_type": task.result.get("problem_type"), "solver_status": task.result.get("solver_status") or task.result.get("termination_condition"),
+                **{key: task.result.get(key) for key in ("solver_interface", "solver_version", "equivalent_reformulation",
+                    "best_bound", "mip_gap", "termination_condition", "solve_time")},
                 "evidence": deepcopy(task.result.get("solution_evidence")), "execution_environment": deepcopy(task.trace.get("execution_environment")),
                 "solver": task.result.get("solver_name") or task.request.solver,
             }},
@@ -1502,21 +1505,29 @@ class ModelService:
                 self._complete_generic_dry_parameters(dry_parameters, model.semantic_spec or {}, dry_spec)
                 dry_spec["parameters"] = dry_parameters
                 pyomo_model, _ = GenericLinearBuilder().build(dry_spec)
+            problem_type = solver_router.infer_problem_type_from_model(pyomo_model)
+            declared = model.model_problem_type or model.problem_type
+            if declared in {"QP", "MIQP"} and problem_type != declared:
+                raise ValueError(f"声明为 {declared}，参数绑定后的结构为 {problem_type}")
+            if not run_solver and problem_type in {"QP", "MIQP"}:
+                from app.solvers.quadratic import checked_objective
+
+                objective, _ = checked_objective(pyomo_model, problem_type)
+                result["structure_check"]["objective_curvature"] = "convex" if objective.is_minimizing() else "concave"
             if run_solver:
-                problem_type = solver_router.infer_problem_type_from_model(pyomo_model)
-                from app.solvers.run_settings import apply_initial_values
+                from app.solvers.run_settings import apply_initial_values, validate_quadratic_settings
                 options = solver_config or {}
                 from app.schemas.solve import SolveRequest
                 observed = SolveRequest(parameters=test_parameters or {}, payload=dry_parameters, solver_config=options,
                     time_limit_seconds=options.get("time_limit", 300), mip_gap=options.get("mip_gap", .001), thread_num=options.get("thread_num"))
+                validate_quadratic_settings(problem_type, observed)
                 apply_initial_values(pyomo_model, options)
-                solver_result = solver_router.solve(pyomo_model, problem_type=problem_type, requested_solver=None,
+                solver_result = solver_router.solve(pyomo_model, problem_type=problem_type, requested_solver=model.solver if problem_type in {"QP", "MIQP"} else None,
                     time_limit_seconds=observed.time_limit_seconds, mip_gap=observed.mip_gap, threads=observed.thread_num,
                     nlp_tolerance=options.get("nlp_tolerance", options.get("tol")), max_iter=options.get("max_iter"), acceptable_tol=options.get("acceptable_tol"))
                 if solver_result.status not in {"optimal", "local_optimal", "feasible"}:
                     raise RuntimeError(solver_result.message or f"solver returned {solver_result.status}")
                 result["solver_check"] = {"status": "passed", "warnings": [], "objective_value": solver_result.objective_value, "solver_status": solver_result.status, "problem_type": problem_type}
-                from app.schemas.solve import SolveRequest
                 from app.services.execution_environment import execution_environment
                 from app.services.solution_evidence import solution_evidence
                 observed.solver = solver_result.solver_name or "HiGHS"
@@ -1524,8 +1535,12 @@ class ModelService:
                 settings = {"backend": observed.solver, "problem_type": problem_type, "mip_gap": observed.mip_gap,
                     "time_limit_seconds": observed.time_limit_seconds, "thread_num": observed.thread_num, "presolve": observed.presolve,
                     "nlp_tolerance": options.get("nlp_tolerance", options.get("tol")), "max_iter": options.get("max_iter"), "acceptable_tol": options.get("acceptable_tol"), "initial_values": deepcopy(options.get("initial_values") or {})}
+                result["solver_check"].update(solver=solver_result.solver_name, solver_interface=solver_result.solver_interface,
+                    solver_version=solver_result.solver_version, termination_condition=solver_result.termination_condition,
+                    equivalent_reformulation=solver_result.equivalent_reformulation, best_bound=solver_result.best_bound,
+                    mip_gap=solver_result.mip_gap, solve_time=solver_result.solve_time)
                 result["solver_check"]["evidence"] = solution_evidence(pyomo_model, solver_result, evidence_semantic, dry_parameters, settings)
-                result["solver_check"]["execution_environment"] = execution_environment(observed, observed.solver)
+                result["solver_check"]["execution_environment"] = execution_environment(observed, observed.solver, problem_type)
         except Exception as exc:
             function_component_index = self._first_function_mapping_component_index(component_spec) if is_component_based else None
             field = (

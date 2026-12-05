@@ -1,0 +1,169 @@
+[
+  {
+    "case": "general integer",
+    "model": "MODEL-60D11A56",
+    "task": "OPT-B20770A981",
+    "task_status": "SUCCESS",
+    "type": "MIQP",
+    "solver": "SCIP",
+    "interface": "PySCIPOpt",
+    "termination": "optimal",
+    "solver_status": "optimal",
+    "error": null,
+    "message": null,
+    "objective": 0.09000000000000002,
+    "values": {
+      "power": {
+        "power": 1.0
+      }
+    },
+    "residual": 0.0,
+    "integrality": 0.0,
+    "gap": 0.0,
+    "bound": 0.09000000000000008,
+    "commit": "unknown"
+  },
+  {
+    "case": "integer curvature reversal",
+    "model": "MODEL-60D11A56",
+    "task": "OPT-1AB6B949B0",
+    "task_status": "FAILED",
+    "type": "MIQP",
+    "solver": "SCIP",
+    "interface": null,
+    "termination": null,
+    "solver_status": null,
+    "error": "QUADRATIC_MODEL_INVALID",
+    "message": "无法确认目标方向要求的半正定曲率，方向归一化后最小特征值 -2",
+    "objective": null,
+    "values": null,
+    "residual": null,
+    "integrality": null,
+    "gap": null,
+    "bound": null,
+    "commit": "unknown"
+  },
+  {
+    "case": "integer infeasible",
+    "model": "MODEL-60D11A56",
+    "task": "OPT-76DA48CAB7",
+    "task_status": "INFEASIBLE",
+    "type": "MIQP",
+    "solver": "SCIP",
+    "interface": "PySCIPOpt",
+    "termination": "infeasible",
+    "solver_status": "infeasible",
+    "error": null,
+    "message": null,
+    "objective": null,
+    "values": null,
+    "residual": null,
+    "integrality": null,
+    "gap": null,
+    "bound": null,
+    "commit": "unknown"
+  },
+  {
+    "case": "incompatible HiGHS",
+    "model": "MODEL-60D11A56",
+    "task": "OPT-F2D943A542",
+    "task_status": "FAILED",
+    "type": "MIQP",
+    "solver": "HiGHS",
+    "interface": null,
+    "termination": null,
+    "solver_status": null,
+    "error": "SOLVER_UNSUPPORTED_PROBLEM_TYPE",
+    "message": "HiGHS does not support MIQP; supported types: ['LP', 'MILP', 'QP']",
+    "objective": null,
+    "values": null,
+    "residual": null,
+    "integrality": null,
+    "gap": null,
+    "bound": null,
+    "commit": "unknown"
+  },
+  {
+    "case": "concave mixed maximization",
+    "model": "MODEL-2D592302",
+    "task": "OPT-90C437158F",
+    "task_status": "SUCCESS",
+    "type": "MIQP",
+    "solver": "SCIP",
+    "interface": "PySCIPOpt",
+    "termination": "optimal",
+    "solver_status": "optimal",
+    "error": null,
+    "message": null,
+    "objective": 6.95,
+    "values": {
+      "power": {
+        "power": 1.3
+      },
+      "online": {
+        "online": 1.0
+      }
+    },
+    "residual": 0.0,
+    "integrality": 0.0,
+    "gap": 0.0,
+    "bound": 6.95000000089,
+    "commit": "unknown"
+  },
+  {
+    "case": "mixed minimum",
+    "model": "MODEL-CB2EE48B",
+    "task": "OPT-851D81B4B7",
+    "task_status": "SUCCESS",
+    "type": "MIQP",
+    "solver": "SCIP",
+    "interface": "PySCIPOpt",
+    "termination": "optimal",
+    "solver_status": "optimal",
+    "error": null,
+    "message": null,
+    "objective": 0.05,
+    "values": {
+      "power": {
+        "power": 1.3
+      },
+      "online": {
+        "online": 1.0
+      }
+    },
+    "residual": 0.0,
+    "integrality": 0.0,
+    "gap": 0.0,
+    "bound": 0.04999999914708899,
+    "commit": "unknown"
+  },
+  {
+    "case": "quadratic constraint",
+    "task": null,
+    "task_status": "REJECTED_AT_COMPILE",
+    "objective": null,
+    "error": [
+      {
+        "code": "FORMULA_CLASS_NOT_DIRECTLY_COMPILABLE",
+        "severity": "error",
+        "stage": "classification",
+        "message": "quadratic 表达式不能直接进入通用线性 Builder。",
+        "start": 0,
+        "end": 13,
+        "expected": "linear",
+        "actual": "quadratic",
+        "fixHint": "建议使用 explicit_pwl_reformulation，不要自动改写原公式语义。"
+      }
+    ]
+  },
+  {
+    "case": "integer model labeled QP",
+    "model": "MODEL-78A9DB32",
+    "task": "OPT-AE48CDB20C",
+    "task_status": "FAILED",
+    "type": "MIQP",
+    "objective": null,
+    "error": "PROBLEM_TYPE_MISMATCH",
+    "message": "声明为 QP，参数绑定后的结构为 MIQP，请重新校验模型。"
+  }
+]

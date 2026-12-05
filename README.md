@@ -185,7 +185,7 @@ React 客户端路由支持直接刷新。
 
 统一公式编辑器使用结构化 token，不以 textarea 作为主要编辑方式。公式同步保存 `display_formula`、`dsl_formula` 与 `tokens`，并识别引用集合、参数、变量和自由索引。通用线性公式必须成功编译为 `generic_spec` 才能发布。
 
-当前会阻止发布的表达式包括：未线性化的 `abs`、值函数 `min/max`、`piecewise`、`!=` 和变量乘除变量。聚合 `sum/min/max` 使用结构化 `AggregateToken`。
+通用建模的二次目标支持平方、交叉项、线性项和常数。非凸目标、二次约束和变量作分母会在该路径上被拒绝。聚合 `sum/min/max` 使用结构化 `AggregateToken`。
 
 ## 内置资产
 
@@ -352,7 +352,7 @@ docker compose exec backend bash scripts/run_nlp_tests.sh
 
 当前求解能力边界：
 
-当前求解能力：HiGHS + Ipopt。
+当前求解能力包括 HiGHS、Ipopt 和可选 SCIP。原生 QP、MIQP 的安装、建模和复验命令见 [求解能力说明](docs/solver-capabilities.md)。
 
 - LP / MILP：使用 HiGHS。
 - 1D PWL：`piecewise_1d`，用于一维曲线映射。

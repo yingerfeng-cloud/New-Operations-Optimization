@@ -7,7 +7,7 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from app.schemas.solve import SolveRequest
+from app.schemas.solve import SolveRequest, SolverOptions
 from app.services.job_service import job_service
 from app.services.model_service import DIRECT_CALLABLE_STATUSES, model_service
 from app.services.result_interpreter import result_interpreter
@@ -152,6 +152,11 @@ class InvocationService:
             self._save(record)
             raise HTTPException(status_code=409, detail=error)
         try:
+            supplied = {**body, **options}
+            solver_options = {key: supplied[key] for key in SolverOptions.model_fields if key in supplied}
+            if isinstance(body.get("solver_config"), dict) and isinstance(options.get("solver_config"), dict):
+                solver_options["solver_config"] = {**body["solver_config"], **options["solver_config"]}
+            solver_options["solver"] = solver_options.get("solver") or model.solver or "auto"
             task = job_service.create_task(
                 SolveRequest(
                     model_id=model.id,
@@ -163,9 +168,8 @@ class InvocationService:
                             "use_llm": bool(options.get("llm_explain", False)),
                         }
                     },
-                    solver=str(options.get("solver") or model.solver or "auto"),
                     async_run=mode != "sync",
-                    time_limit_seconds=int(options.get("time_limit_seconds") or 300),
+                    **solver_options,
                 )
             )
             record["task_id"] = task.id

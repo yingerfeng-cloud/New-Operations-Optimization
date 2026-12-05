@@ -98,9 +98,8 @@ def test_dynamic_piecewise_is_exact(points, sense, power, expected):
     assert context["metadata"]["piecewise_constraints"][0]["compiler"] == "piecewise_1d_segment_binary"
 
 
-@pytest.mark.parametrize("kind", ["QP", "MIQP"])
-def test_unverified_quadratic_adapter_is_not_advertised(kind):
-    route = solver_router.route(kind, "HiGHS")
+def test_highs_does_not_solve_integer_quadratics():
+    route = solver_router.route("MIQP", "HiGHS")
     assert not route["ok"]
     assert route["error_code"] == "SOLVER_UNSUPPORTED_PROBLEM_TYPE"
 

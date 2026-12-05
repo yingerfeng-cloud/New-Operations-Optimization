@@ -1,0 +1,2 @@
+# Optional native MIQP backend (SCIP 10.0.2 in the verified wheels).
+pyscipopt==6.3.0

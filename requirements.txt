@@ -1,5 +1,6 @@
 highspy>=1.8
 pyomo>=6.10
+numpy>=1.26
 fastapi>=0.110
 uvicorn>=0.27
 httpx>=0.27
