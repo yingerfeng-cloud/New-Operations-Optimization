@@ -30,7 +30,7 @@ python scripts/check_nlp_solver.py || true
 
 ## 模型服务与真实 API 验证
 
-Agent、参数提取、结果解释和设置页的连接测试默认使用 OpenAI 官方 API。默认模型为 `gpt-4.1-mini`，可用 `OPENAI_MODEL` 指定账户支持的其他模型。把 `OPENAI_API_KEY` 注入服务进程或 Docker Compose 的运行环境后，服务自动启用官方连接。`LLM_ENABLED=false` 可用于离线求解。旧版默认的方舟设置在新版本启动时切换为 OpenAI，原方舟密钥只用于显式选择的方舟连接。
+Agent、参数提取、结果解释和设置页的连接测试默认使用 OpenAI 官方 API。默认模型为 `gpt-6-luna`，可用 `OPENAI_MODEL` 指定账户支持的其他模型。把 `OPENAI_API_KEY` 注入服务进程或 Docker Compose 的运行环境后，服务自动启用官方连接。`LLM_ENABLED=false` 可用于离线求解。旧版默认的方舟设置在新版本启动时切换为 OpenAI，原方舟密钥只用于显式选择的方舟连接。
 
 在项目根目录运行 `python scripts/check_openai.py` 可用一条合成请求检验官方模型是否实际发出工具调用。失败返回非零退出码。CI 使用仓库配置的同名 Actions secret，缺少密钥时在运行摘要中标记此次外部测试未验证。回环服务与单元测试继续覆盖超时、断网和拒绝授权的情况。
 

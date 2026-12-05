@@ -1,6 +1,8 @@
 # 本机大模型配置与持久化
 
-服务和模型联网测试默认使用 OpenAI 官方 API。运行服务时注入 `OPENAI_API_KEY`，默认模型为 `gpt-4.1-mini`。本机文件导入可使用 `config/llm.local.example.json`。使用 `python scripts/check_openai.py` 可通过真实工具调用检查连接。
+服务和模型联网测试默认使用 OpenAI 官方 API。运行服务时注入 `OPENAI_API_KEY`，默认模型为 `gpt-6-luna`。本机文件导入可使用 `config/llm.local.example.json`。使用 `python scripts/check_openai.py` 可通过真实工具调用检查连接。
+
+Luna 通过 Chat Completions 调用函数时使用 `none`，独立的参数提取和结果解释等请求使用 `low`。旧版保存的官方 `gpt-4.1-mini` 别名会随默认值切换，部署时可用 `OPENAI_MODEL` 覆盖该默认值。
 
 ## 旧版方舟配置记录
 

@@ -22,7 +22,7 @@ services:
       AGENT_PLATFORM_ACCESS_MODE: in_process
       AGENT_ALLOW_IN_PROCESS_PLATFORM_FALLBACK: "false"
       LLM_PROVIDER: ${LLM_PROVIDER:-openai}
-      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4.1-mini}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-6-luna}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       LLM_ENABLED: ${LLM_ENABLED:-}
     volumes:

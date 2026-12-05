@@ -219,6 +219,8 @@ function LlmConfigPanel({ config }: { config?: LlmConfig }) {
     },
   });
   const provider = Form.useWatch('provider', form) || config?.provider;
+  const model = Form.useWatch('model', form) ?? config?.model;
+  const usesLuna = provider === 'openai' && model === 'gpt-6-luna';
   const importLocal = useMutation({
     mutationFn: importLocalLlmConfig,
     onSuccess: () => {
@@ -238,7 +240,7 @@ function LlmConfigPanel({ config }: { config?: LlmConfig }) {
               <Col xs={24} md={8}><Form.Item name="provider" label="Provider" rules={[{ required: true }]}><Select options={providerOptions} onChange={value => {
                 if (value !== config?.provider) {
                   const defaults: Record<string, string> = { openai: 'https://api.openai.com/v1', volcengine_ark: 'https://ark.cn-beijing.volces.com/api/v3' };
-                  form.setFieldsValue({base_url: defaults[value] || '', model: value === 'openai' ? 'gpt-4.1-mini' : '', api_key: ''});
+                  form.setFieldsValue({base_url: defaults[value] || '', model: value === 'openai' ? 'gpt-6-luna' : '', api_key: ''});
                 } else if (config) form.setFieldsValue({ ...config, api_key: '' });
               }} /></Form.Item></Col>
               <Col xs={24} md={8}><Form.Item name="enabled" label="启用大模型" valuePropName="checked"><Switch disabled={provider === 'disabled'} /></Form.Item></Col>
@@ -247,9 +249,9 @@ function LlmConfigPanel({ config }: { config?: LlmConfig }) {
             </Row>
           </section>
           <section className="settings-field-group">
-            <header><strong>生成参数</strong><span>控制响应随机性、长度与超时</span></header>
+            <header><strong>生成参数</strong><span>{usesLuna ? 'Luna 工具调用使用 none，独立提取与解释使用 low' : '控制响应随机性、长度与超时'}</span></header>
             <Row gutter={16}>
-              <Col xs={24} md={8}><Form.Item name="temperature" label="Temperature"><InputNumber min={0} max={2} step={0.1} /></Form.Item></Col>
+              <Col xs={24} md={8}><Form.Item name="temperature" label="Temperature"><InputNumber min={0} max={2} step={0.1} disabled={usesLuna} /></Form.Item></Col>
               <Col xs={24} md={8}><Form.Item name="max_tokens" label="Max Tokens"><InputNumber min={128} max={32000} precision={0} /></Form.Item></Col>
               <Col xs={24} md={8}><Form.Item name="timeout_seconds" label="超时秒数"><InputNumber min={1} max={120} /></Form.Item></Col>
             </Row>

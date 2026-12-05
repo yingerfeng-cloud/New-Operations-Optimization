@@ -1509,7 +1509,7 @@ Function Calling 状态属于大模型接入层，与某个优化模型的参数
 
 ### 16.3 配置大模型
 
-模型功能和连接测试默认使用 OpenAI 官方 API，地址为 `https://api.openai.com/v1`，默认模型为 `gpt-4.1-mini`。将 `OPENAI_API_KEY` 注入服务运行环境即可启用，可用 `OPENAI_MODEL` 指定模型。
+模型功能和连接测试默认使用 OpenAI 官方 API，地址为 `https://api.openai.com/v1`，默认模型为 `gpt-6-luna`。将 `OPENAI_API_KEY` 注入服务运行环境即可启用，可用 `OPENAI_MODEL` 指定模型。
 
 1. 在设置页选择“OpenAI 官方 API”，核对模型名。
 2. 填写 API Key，打开“启用大模型”。

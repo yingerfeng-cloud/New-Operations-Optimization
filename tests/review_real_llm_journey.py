@@ -53,8 +53,7 @@ def main():
         path.chmod(0o600)
 
     with TestClient(app) as client:
-        config_response = client.put("/api/llm/config", json={"provider": "openai", "enabled": True,
-            "model": os.environ.get("OPENAI_MODEL") or "gpt-4.1-mini"})
+        config_response = client.put("/api/llm/config", json={"provider": "openai", "enabled": True})
         assert config_response.status_code == 200, "OpenAI configuration failed (credentials withheld)"
         config = config_response.json()
         assert config["provider"] == "openai" and config["base_url"] == "https://api.openai.com/v1"

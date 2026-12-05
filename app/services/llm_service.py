@@ -23,7 +23,8 @@ from app.services.llm_gateway_runtime import llm_gateway_runtime
 
 
 OPENAI_BASE_URL = "https://api.openai.com/v1"
-OPENAI_DEFAULT_MODEL = "gpt-4.1-mini"
+OPENAI_LUNA_MODEL = "gpt-6-luna"
+OPENAI_DEFAULT_MODEL = OPENAI_LUNA_MODEL
 SUPPORTED_PROVIDERS = {"openai", "volcengine_ark", "openai_compatible", "disabled"}
 logger = logging.getLogger(__name__)
 
@@ -47,6 +48,18 @@ class BaseLLMAdapter:
 
 
 class OpenAICompatibleAdapter(BaseLLMAdapter):
+    def _completion_options(self, *, uses_tools: bool) -> dict[str, Any]:
+        if self.config["provider"] == "openai" and self.config["model"] == OPENAI_LUNA_MODEL:
+            # Chat Completions supports Luna function calls only at effort none.
+            return {
+                "reasoning_effort": "none" if uses_tools else "low",
+                "max_completion_tokens": self.config["max_tokens"],
+            }
+        return {
+            "temperature": self.config["temperature"],
+            "max_tokens": self.config["max_tokens"],
+        }
+
     missing_detail = "API Key and Model are required when LLM_ENABLED=true"
 
     _client_lock = threading.RLock()
@@ -238,8 +251,7 @@ class OpenAICompatibleAdapter(BaseLLMAdapter):
         body = {
             "model": model,
             "messages": messages,
-            "temperature": self.config["temperature"],
-            "max_tokens": self.config["max_tokens"],
+            **self._completion_options(uses_tools=False),
             "response_format": {"type": "json_object"},
         }
         try:
@@ -311,8 +323,7 @@ class OpenAICompatibleAdapter(BaseLLMAdapter):
         body: dict[str, Any] = {
             "model": model,
             "messages": messages,
-            "temperature": self.config["temperature"],
-            "max_tokens": self.config["max_tokens"],
+            **self._completion_options(uses_tools=bool(tools)),
         }
         if tools:
             body["tools"] = tools
@@ -656,10 +667,13 @@ class LLMService:
             default_model = defaults[provider]
         else:
             default_model = os.getenv("LLM_MODEL") or defaults.get(provider, "")
+        model = self._override("model", default_model)
+        if provider == "openai" and model == "gpt-4.1-mini":
+            model = default_model
         return {
             "provider": provider,
             "base_url": self._endpoint(provider),
-            "model": self._override("model", default_model),
+            "model": model,
             "timeout_seconds": float(self._override("timeout_seconds", os.getenv("LLM_TIMEOUT_SECONDS", "60"))),
             "temperature": float(self._override("temperature", os.getenv("LLM_TEMPERATURE", "0.2"))),
             "max_tokens": int(self._override("max_tokens", os.getenv("LLM_MAX_TOKENS", "4096"))),
